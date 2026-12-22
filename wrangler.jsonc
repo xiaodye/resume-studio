@@ -7,6 +7,13 @@
   "assets": {
     "not_found_handling": "single-page-application"
   },
+  "workers_dev": false,
+  "routes": [
+    {
+      "pattern": "resume.x-pages.cc.cd",
+      "custom_domain": true
+    }
+  ],
   "observability": {
     "enabled": true
   }
