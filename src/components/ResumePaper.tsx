@@ -4,6 +4,7 @@ import { InlineRichText } from '@/components/InlineRichText'
 import {
   type BulletHost,
   type ExperienceSectionKey,
+  type ProjectRef,
   type SubProjectField,
   isSameBulletHost,
   setContactLine,
@@ -22,6 +23,7 @@ import {
   type RichTextValue,
   type SubProject,
 } from '@/domain/resume-schema'
+import { focusTargetId } from '@/store/focus-target'
 import {
   type PendingFocusRequest,
   type WorkspaceSelection,
@@ -36,15 +38,13 @@ export interface ResumePaperProps {
   onMutateDocument: (updater: (doc: ResumeDocument) => ResumeDocument) => void
   onSelectEducation: (educationId: string) => void
   onSelectExperience: (section: ExperienceSectionKey, entryId: string) => void
-  onSelectProject: (section: ExperienceSectionKey, entryId: string, projectId: string) => void
+  onSelectProject: (ref: ProjectRef) => void
   onSelectSkillsSection: () => void
   onSelectBullet: (host: BulletHost, bulletId: string) => void
   onClearPendingFocus: () => void
 }
 
 interface SubProjectBlockProps {
-  section: ExperienceSectionKey
-  entryId: string
   project: SubProject
   revision: number
   className: string
@@ -83,7 +83,7 @@ function SubProjectBlock({
           className="project-title"
           ariaLabel="子项目名称"
           dataField="project-title"
-          focusId={`project-title:${project.id}`}
+          focusId={focusTargetId.subProjectTitle(project.id)}
           value={project.title}
           revision={revision}
           onActivate={onSelectProject}
@@ -129,7 +129,7 @@ function SubProjectBlock({
             className={selectedBulletId === bullet.id ? 'selected' : undefined}
             ariaLabel={`${bulletAriaPrefix} ${bulletIndex + 1}`}
             dataField="project-bullet"
-            focusId={`bullet:${bullet.id}`}
+            focusId={focusTargetId.bullet(bullet.id)}
             value={bullet.content}
             revision={revision}
             multiline
@@ -139,6 +139,67 @@ function SubProjectBlock({
         ))}
       </ul>
     </section>
+  )
+}
+
+interface ExperienceSubProjectsProps {
+  section: ExperienceSectionKey
+  entryId: string
+  projects: SubProject[]
+  revision: number
+  selection: WorkspaceSelection
+  bulletAriaPrefix: string
+  markFirstSummary?: boolean
+  onSelectProject: (ref: ProjectRef) => void
+  onSelectBullet: (host: BulletHost, bulletId: string) => void
+  onUpdateField: (ref: ProjectRef, field: SubProjectField, next: RichTextValue) => void
+  onUpdateBullet: (ref: ProjectRef, bulletId: string, next: RichTextValue) => void
+}
+
+function ExperienceSubProjects({
+  section,
+  entryId,
+  projects,
+  revision,
+  selection,
+  bulletAriaPrefix,
+  markFirstSummary = false,
+  onSelectProject,
+  onSelectBullet,
+  onUpdateField,
+  onUpdateBullet,
+}: ExperienceSubProjectsProps) {
+  return (
+    <>
+      {projects.map((project, projectIndex) => {
+        const ref: ProjectRef = { section, entryId, projectId: project.id }
+        const host: BulletHost = { kind: 'project', ...ref }
+        const isSelectedProject =
+          selection.activeProject?.section === section &&
+          selection.activeProject.entryId === entryId &&
+          selection.activeProject.projectId === project.id
+        const selectedBulletId =
+          selection.bullet && isSameBulletHost(selection.bullet.host, host)
+            ? selection.bullet.bulletId
+            : null
+
+        return (
+          <SubProjectBlock
+            key={project.id}
+            project={project}
+            revision={revision}
+            className={markFirstSummary && projectIndex === 0 ? 'project project-summary' : 'project'}
+            bulletAriaPrefix={bulletAriaPrefix}
+            isSelectedProject={isSelectedProject}
+            selectedBulletId={selectedBulletId}
+            onSelectProject={() => onSelectProject(ref)}
+            onSelectBullet={(bulletId) => onSelectBullet(host, bulletId)}
+            onUpdateField={(field, next) => onUpdateField(ref, field, next)}
+            onUpdateBullet={(bulletId, next) => onUpdateBullet(ref, bulletId, next)}
+          />
+        )
+      })}
+    </>
   )
 }
 
@@ -184,35 +245,23 @@ export function ResumePaper({
 
   useEffect(() => {
     if (!pendingFocus || !paperRef.current) return
-    const target = paperRef.current.querySelector<HTMLElement>(
-      `[data-focus-id="${CSS.escape ? CSS.escape(pendingFocus.focusId) : pendingFocus.focusId}"]`,
-    )
+    const escapedId =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(pendingFocus.focusId)
+        : pendingFocus.focusId
+    const target = paperRef.current.querySelector<HTMLElement>(`[data-focus-id="${escapedId}"]`)
     if (target) {
       focusElementAtEnd(target)
     }
     onClearPendingFocus()
   }, [pendingFocus, onClearPendingFocus])
 
-  const updateSubProject = (
-    sectionKey: ExperienceSectionKey,
-    entryId: string,
-    projectId: string,
-    field: SubProjectField,
-    next: RichTextValue,
-  ) => {
-    onMutateDocument((doc) => setSubProjectField(doc, sectionKey, entryId, projectId, field, next))
+  const handleUpdateSubProject = (ref: ProjectRef, field: SubProjectField, next: RichTextValue) => {
+    onMutateDocument((doc) => setSubProjectField(doc, ref, field, next))
   }
 
-  const updateBullet = (
-    sectionKey: ExperienceSectionKey,
-    entryId: string,
-    projectId: string,
-    bulletId: string,
-    next: RichTextValue,
-  ) => {
-    onMutateDocument((doc) =>
-      setProjectBullet(doc, sectionKey, entryId, projectId, bulletId, next),
-    )
+  const handleUpdateBullet = (ref: ProjectRef, bulletId: string, next: RichTextValue) => {
+    onMutateDocument((doc) => setProjectBullet(doc, ref, bulletId, next))
   }
 
   const isSkillsSelected = selection.bulletHost?.kind === 'skills'
@@ -296,7 +345,7 @@ export function ResumePaper({
                   className="school-name"
                   ariaLabel="学校名称"
                   dataField="school-name"
-                  focusId={`edu-school:${entry.id}`}
+                  focusId={focusTargetId.educationSchool(entry.id)}
                   value={entry.school}
                   revision={revision}
                   onActivate={() => onSelectEducation(entry.id)}
@@ -383,7 +432,7 @@ export function ResumePaper({
               className={selectedSkillBulletId === skill.id ? 'selected' : undefined}
               ariaLabel={`技能要点 ${index + 1}`}
               dataField="skill-bullet"
-              focusId={`bullet:${skill.id}`}
+              focusId={focusTargetId.bullet(skill.id)}
               value={skill.content}
               revision={revision}
               multiline
@@ -419,7 +468,7 @@ export function ResumePaper({
                 className="company-name"
                 ariaLabel="公司名称"
                 dataField="company-name"
-                focusId={`internship-company:${entry.id}`}
+                focusId={focusTargetId.internshipCompany(entry.id)}
                 value={entry.company}
                 revision={revision}
                 onActivate={() => onSelectExperience('internships', entry.id)}
@@ -453,44 +502,18 @@ export function ResumePaper({
               />
             </div>
 
-            {entry.projects.map((project) => {
-              const host: BulletHost = {
-                kind: 'project',
-                section: 'internships',
-                entryId: entry.id,
-                projectId: project.id,
-              }
-              const isSelectedProject =
-                selection.activeProject?.section === 'internships' &&
-                selection.activeProject.entryId === entry.id &&
-                selection.activeProject.projectId === project.id
-              const selectedBulletId =
-                selection.bullet && isSameBulletHost(selection.bullet.host, host)
-                  ? selection.bullet.bulletId
-                  : null
-
-              return (
-                <SubProjectBlock
-                  key={project.id}
-                  section="internships"
-                  entryId={entry.id}
-                  project={project}
-                  revision={revision}
-                  className="project"
-                  bulletAriaPrefix="项目要点"
-                  isSelectedProject={isSelectedProject}
-                  selectedBulletId={selectedBulletId}
-                  onSelectProject={() => onSelectProject('internships', entry.id, project.id)}
-                  onSelectBullet={(bulletId) => onSelectBullet(host, bulletId)}
-                  onUpdateField={(field, next) =>
-                    updateSubProject('internships', entry.id, project.id, field, next)
-                  }
-                  onUpdateBullet={(bulletId, next) =>
-                    updateBullet('internships', entry.id, project.id, bulletId, next)
-                  }
-                />
-              )
-            })}
+            <ExperienceSubProjects
+              section="internships"
+              entryId={entry.id}
+              projects={entry.projects}
+              revision={revision}
+              selection={selection}
+              bulletAriaPrefix="项目要点"
+              onSelectProject={onSelectProject}
+              onSelectBullet={onSelectBullet}
+              onUpdateField={handleUpdateSubProject}
+              onUpdateBullet={handleUpdateBullet}
+            />
           </div>
         ))}
       </section>
@@ -520,7 +543,7 @@ export function ResumePaper({
                 className="project-title"
                 ariaLabel="项目名称"
                 dataField="personal-title"
-                focusId={`personal-title:${entry.id}`}
+                focusId={focusTargetId.personalTitle(entry.id)}
                 value={entry.title}
                 revision={revision}
                 onActivate={() => onSelectExperience('personal', entry.id)}
@@ -554,44 +577,19 @@ export function ResumePaper({
               />
             </div>
 
-            {entry.projects.map((project, projectIndex) => {
-              const host: BulletHost = {
-                kind: 'project',
-                section: 'personal',
-                entryId: entry.id,
-                projectId: project.id,
-              }
-              const isSelectedProject =
-                selection.activeProject?.section === 'personal' &&
-                selection.activeProject.entryId === entry.id &&
-                selection.activeProject.projectId === project.id
-              const selectedBulletId =
-                selection.bullet && isSameBulletHost(selection.bullet.host, host)
-                  ? selection.bullet.bulletId
-                  : null
-
-              return (
-                <SubProjectBlock
-                  key={project.id}
-                  section="personal"
-                  entryId={entry.id}
-                  project={project}
-                  revision={revision}
-                  className={projectIndex === 0 ? 'project project-summary' : 'project'}
-                  bulletAriaPrefix="个人项目要点"
-                  isSelectedProject={isSelectedProject}
-                  selectedBulletId={selectedBulletId}
-                  onSelectProject={() => onSelectProject('personal', entry.id, project.id)}
-                  onSelectBullet={(bulletId) => onSelectBullet(host, bulletId)}
-                  onUpdateField={(field, next) =>
-                    updateSubProject('personal', entry.id, project.id, field, next)
-                  }
-                  onUpdateBullet={(bulletId, next) =>
-                    updateBullet('personal', entry.id, project.id, bulletId, next)
-                  }
-                />
-              )
-            })}
+            <ExperienceSubProjects
+              section="personal"
+              entryId={entry.id}
+              projects={entry.projects}
+              revision={revision}
+              selection={selection}
+              bulletAriaPrefix="个人项目要点"
+              markFirstSummary
+              onSelectProject={onSelectProject}
+              onSelectBullet={onSelectBullet}
+              onUpdateField={handleUpdateSubProject}
+              onUpdateBullet={handleUpdateBullet}
+            />
           </div>
         ))}
       </section>

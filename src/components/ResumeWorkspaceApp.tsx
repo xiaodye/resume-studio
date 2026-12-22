@@ -10,6 +10,7 @@ import { EditorProvider, useEditorUiState } from '@/editor/EditorContext'
 import { type StorageAdapter } from '@/store/storage'
 import {
   type SaveStatusKind,
+  canRestoreTopExperience,
   createWorkspaceController,
   getActiveSnapshot,
   getBulletUndoStatus,
@@ -71,10 +72,7 @@ export function ResumeWorkspaceApp({
     controller.store,
     (state) => state.educationUndoStack.length > 0,
   )
-  const canUndoExperience = useSelector(
-    controller.store,
-    (state) => state.experienceUndoStack.length > 0,
-  )
+  const canUndoExperience = useSelector(controller.store, canRestoreTopExperience)
   const bulletUndoStatus = useSelector(controller.store, getBulletUndoStatus)
 
   useEffect(() => {
@@ -131,26 +129,13 @@ export function ResumeWorkspaceApp({
           <EditorSidebar
             document={activeSnapshot.document}
             selection={selection}
-            canUndoText={canUndoText}
-            canUndoEducation={canUndoEducation}
-            canUndoExperience={canUndoExperience}
-            bulletUndoStatus={bulletUndoStatus}
-            onUndoText={controller.undoText}
-            onSelectEducation={controller.selectEducation}
-            onAddEducation={controller.addEducationEntry}
-            onDeleteEducation={controller.deleteSelectedEducation}
-            onRestoreEducation={controller.restoreDeletedEducation}
-            onSelectExperience={controller.selectExperience}
-            onAddInternship={controller.addInternshipEntry}
-            onDeleteInternship={controller.deleteSelectedInternship}
-            onAddPersonal={controller.addPersonalEntry}
-            onDeletePersonal={controller.deleteSelectedPersonal}
-            onAddSubProject={controller.addSubProject}
-            onDeleteSubProject={controller.deleteSelectedSubProject}
-            onRestoreExperience={controller.restoreDeletedExperience}
-            onAddBullet={controller.addBullet}
-            onDeleteBullet={controller.deleteSelectedBullet}
-            onRestoreBullet={controller.restoreDeletedBullet}
+            undoFlags={{
+              canUndoText,
+              canUndoEducation,
+              canUndoExperience,
+              bulletUndoStatus,
+            }}
+            controller={controller}
           />
 
           <main className="min-w-0 px-5 py-6">
@@ -170,7 +155,7 @@ export function ResumeWorkspaceApp({
                 onClearPendingFocus={controller.clearPendingFocus}
               />
             </div>
-            <p className="mx-auto mt-2 max-w-[900px] text-center text-xs text-[#667887]">
+            <p className="mx-auto mt-2 max-w-[900px] text-center text-xs text-[#667787]">
               示例内容仅供结构参考，点击纸面任意字段即可直接修改，修改将在停止输入后自动暂存至本机。
             </p>
           </main>

@@ -1,9 +1,9 @@
-import { Button } from '@heroui/react'
+import { Button, Select, SelectItem } from '@heroui/react'
 import { Bold, Link2, Plus, RotateCcw, Trash2, Undo2 } from 'lucide-react'
 import { type MouseEvent } from 'react'
 
 import {
-  type ExperienceSectionKey,
+  findExperienceEntry,
   findSubProject,
   getBulletsForHost,
 } from '@/domain/document-mutations'
@@ -12,36 +12,23 @@ import { useEditorActions } from '@/editor/EditorContext'
 import { richTextToPlainText } from '@/rich-text/inline-dom'
 import {
   type BulletUndoStatus,
+  type WorkspaceController,
   type WorkspaceSelection,
 } from '@/store/workspace-store'
 
-export interface EditorSidebarProps {
-  document: ResumeDocument
-  selection: WorkspaceSelection
+export interface EditorSidebarUndoFlags {
   canUndoText: boolean
   canUndoEducation: boolean
   canUndoExperience: boolean
   bulletUndoStatus: BulletUndoStatus
-  onUndoText: () => void
-  onSelectEducation: (educationId: string) => void
-  onAddEducation: () => void
-  onDeleteEducation: () => void
-  onRestoreEducation: () => void
-  onSelectExperience: (section: ExperienceSectionKey, entryId: string) => void
-  onAddInternship: () => void
-  onDeleteInternship: () => void
-  onAddPersonal: () => void
-  onDeletePersonal: () => void
-  onAddSubProject: () => void
-  onDeleteSubProject: () => void
-  onRestoreExperience: () => void
-  onAddBullet: () => void
-  onDeleteBullet: () => void
-  onRestoreBullet: () => void
 }
 
-const SELECT_CLASS =
-  'mb-2.5 w-full rounded-md border border-[#c7d2dc] bg-white px-2.5 py-2 text-sm text-[#192c3c] focus:border-[#183e59] focus:outline-none'
+export interface EditorSidebarProps {
+  document: ResumeDocument
+  selection: WorkspaceSelection
+  undoFlags: EditorSidebarUndoFlags
+  controller: WorkspaceController
+}
 
 function summarizeText(text: string, maxLen = 48): string {
   if (!text) return '（空白要点）'
@@ -72,11 +59,12 @@ function getActiveContentSummary(
     return '当前内容：技能栏（可新增或删除要点）'
   }
   if (selection.activeProject) {
-    const { section, entryId, projectId } = selection.activeProject
-    const proj = findSubProject(doc, section, entryId, projectId)
-    if (section === 'personal') {
-      const entry = doc.sections.personal.items.find((item) => item.id === entryId)
-      const isPrimary = entry?.projects[0]?.id === projectId
+    const proj = findSubProject(doc, selection.activeProject)
+    if (selection.activeProject.section === 'personal') {
+      const entry = doc.sections.personal.items.find(
+        (item) => item.id === selection.activeProject!.entryId,
+      )
+      const isPrimary = entry?.projects[0]?.id === selection.activeProject.projectId
       const title = isPrimary
         ? richTextToPlainText(entry?.title ?? [])
         : richTextToPlainText(proj?.title ?? [])
@@ -85,32 +73,34 @@ function getActiveContentSummary(
     const title = richTextToPlainText(proj?.title ?? [])
     return `当前内容：${title || '未命名子项目'}`
   }
+  if (selection.activeExperience) {
+    const entry = findExperienceEntry(
+      doc,
+      selection.activeExperience.section,
+      selection.activeExperience.entryId,
+    )
+    if (entry) {
+      const label =
+        'company' in entry
+          ? richTextToPlainText(entry.company)
+          : richTextToPlainText(entry.title)
+      return `当前内容：${label || '当前经历'}（暂无子项目，可点击下方新增）`
+    }
+  }
   return '当前内容：点击简历中的项目或技能栏'
+}
+
+function extractSingleKey(keys: 'all' | Set<React.Key>): string | null {
+  if (keys === 'all') return null
+  const first = keys.values().next().value
+  return first !== undefined ? String(first) : null
 }
 
 export function EditorSidebar({
   document,
   selection,
-  canUndoText,
-  canUndoEducation,
-  canUndoExperience,
-  bulletUndoStatus,
-  onUndoText,
-  onSelectEducation,
-  onAddEducation,
-  onDeleteEducation,
-  onRestoreEducation,
-  onSelectExperience,
-  onAddInternship,
-  onDeleteInternship,
-  onAddPersonal,
-  onDeletePersonal,
-  onAddSubProject,
-  onDeleteSubProject,
-  onRestoreExperience,
-  onAddBullet,
-  onDeleteBullet,
-  onRestoreBullet,
+  undoFlags,
+  controller,
 }: EditorSidebarProps) {
   const editor = useEditorActions()
 
@@ -148,7 +138,7 @@ export function EditorSidebar({
             className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
             startContent={<Plus className="size-3.5" />}
             isDisabled={!selection.bulletHost}
-            onPress={onAddBullet}
+            onPress={controller.addBullet}
           >
             ＋ 新增要点
           </Button>
@@ -159,7 +149,7 @@ export function EditorSidebar({
             className="border-[#d3dde5] bg-white font-semibold"
             startContent={<Trash2 className="size-3.5" />}
             isDisabled={!selection.bullet}
-            onPress={onDeleteBullet}
+            onPress={controller.deleteSelectedBullet}
           >
             删除当前要点
           </Button>
@@ -178,18 +168,18 @@ export function EditorSidebar({
           variant="bordered"
           className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
           startContent={<RotateCcw className="size-3.5" />}
-          isDisabled={!bulletUndoStatus.canRestore}
+          isDisabled={!undoFlags.bulletUndoStatus.canRestore}
           title={
-            bulletUndoStatus.blockedByDeletedProject
+            undoFlags.bulletUndoStatus.blockedByDeletedProject
               ? '对应的项目已删除，请先恢复项目，再恢复要点。'
               : undefined
           }
-          onPress={onRestoreBullet}
+          onPress={controller.restoreDeletedBullet}
         >
           撤销删除要点
         </Button>
 
-        {bulletUndoStatus.blockedByDeletedProject ? (
+        {undoFlags.bulletUndoStatus.blockedByDeletedProject ? (
           <p className="m-0 mt-1.5 text-xs leading-relaxed text-[#a15a26]">
             对应的项目已删除，请先恢复项目，再恢复要点。
           </p>
@@ -202,38 +192,38 @@ export function EditorSidebar({
           教育经历
         </h2>
 
-        <label className="mb-1.5 block text-xs font-medium text-[#526575]" htmlFor="educationTarget">
-          选择学校 / 学历
-        </label>
-        <select
-          id="educationTarget"
+        <Select
+          size="sm"
+          variant="bordered"
+          label="选择学校 / 学历"
+          labelPlacement="outside"
           aria-label="选择教育经历"
-          className={SELECT_CLASS}
-          value={selection.educationId ?? ''}
-          disabled={educationItems.length === 0}
-          onChange={(event) => onSelectEducation(event.target.value)}
+          placeholder="暂无教育经历"
+          className="mb-2.5"
+          isDisabled={educationItems.length === 0}
+          selectedKeys={selection.educationId ? new Set([selection.educationId]) : new Set()}
+          onSelectionChange={(keys) => {
+            const nextId = extractSingleKey(keys)
+            if (nextId) controller.selectEducation(nextId)
+          }}
         >
-          {educationItems.length === 0 ? (
-            <option value="">暂无教育经历</option>
-          ) : (
-            educationItems.map((item, idx) => {
-              const school = richTextToPlainText(item.school) || '未命名学校'
-              const major = richTextToPlainText(item.major)
-              return (
-                <option key={item.id} value={item.id}>
-                  {`${idx + 1}. ${school}${major ? ` · ${major}` : ''}`}
-                </option>
-              )
-            })
-          )}
-        </select>
+          {educationItems.map((item, idx) => {
+            const school = richTextToPlainText(item.school) || '未命名学校'
+            const major = richTextToPlainText(item.major)
+            return (
+              <SelectItem key={item.id}>
+                {`${idx + 1}. ${school}${major ? ` · ${major}` : ''}`}
+              </SelectItem>
+            )
+          })}
+        </Select>
 
         <div className="grid grid-cols-2 gap-2">
           <Button
             size="sm"
             variant="bordered"
             className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
-            onPress={onAddEducation}
+            onPress={controller.addEducationEntry}
           >
             ＋ 增加教育经历
           </Button>
@@ -243,7 +233,7 @@ export function EditorSidebar({
             color="danger"
             className="border-[#d3dde5] bg-white font-semibold"
             isDisabled={!selection.educationId}
-            onPress={onDeleteEducation}
+            onPress={controller.deleteSelectedEducation}
           >
             删除教育经历
           </Button>
@@ -259,8 +249,8 @@ export function EditorSidebar({
           variant="bordered"
           className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
           startContent={<RotateCcw className="size-3.5" />}
-          isDisabled={!canUndoEducation}
-          onPress={onRestoreEducation}
+          isDisabled={!undoFlags.canUndoEducation}
+          onPress={controller.restoreDeletedEducation}
         >
           撤销删除教育经历
         </Button>
@@ -272,38 +262,38 @@ export function EditorSidebar({
           经历管理
         </h2>
 
-        <label className="mb-1.5 block text-xs font-medium text-[#526575]" htmlFor="internshipTarget">
-          实习经历
-        </label>
-        <select
-          id="internshipTarget"
+        <Select
+          size="sm"
+          variant="bordered"
+          label="实习经历"
+          labelPlacement="outside"
           aria-label="选择实习经历"
-          className={SELECT_CLASS}
-          value={selection.internshipId ?? ''}
-          disabled={internshipItems.length === 0}
-          onChange={(event) => onSelectExperience('internships', event.target.value)}
+          placeholder="暂无实习经历"
+          className="mb-2.5"
+          isDisabled={internshipItems.length === 0}
+          selectedKeys={selection.internshipId ? new Set([selection.internshipId]) : new Set()}
+          onSelectionChange={(keys) => {
+            const nextId = extractSingleKey(keys)
+            if (nextId) controller.selectExperience('internships', nextId)
+          }}
         >
-          {internshipItems.length === 0 ? (
-            <option value="">暂无实习经历</option>
-          ) : (
-            internshipItems.map((item, idx) => {
-              const company = richTextToPlainText(item.company) || '未命名公司'
-              const role = richTextToPlainText(item.role)
-              return (
-                <option key={item.id} value={item.id}>
-                  {`${idx + 1}. ${company}${role ? ` · ${role}` : ''}`}
-                </option>
-              )
-            })
-          )}
-        </select>
+          {internshipItems.map((item, idx) => {
+            const company = richTextToPlainText(item.company) || '未命名公司'
+            const role = richTextToPlainText(item.role)
+            return (
+              <SelectItem key={item.id}>
+                {`${idx + 1}. ${company}${role ? ` · ${role}` : ''}`}
+              </SelectItem>
+            )
+          })}
+        </Select>
 
         <div className="grid grid-cols-2 gap-2">
           <Button
             size="sm"
             variant="bordered"
             className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
-            onPress={onAddInternship}
+            onPress={controller.addInternshipEntry}
           >
             ＋ 增加实习经历
           </Button>
@@ -313,46 +303,39 @@ export function EditorSidebar({
             color="danger"
             className="border-[#d3dde5] bg-white font-semibold"
             isDisabled={!selection.internshipId}
-            onPress={onDeleteInternship}
+            onPress={controller.deleteSelectedInternship}
           >
             删除实习经历
           </Button>
         </div>
 
-        <label
-          className="mt-4 mb-1.5 block text-xs font-medium text-[#526575]"
-          htmlFor="personalTarget"
-        >
-          项目经历
-        </label>
-        <select
-          id="personalTarget"
+        <Select
+          size="sm"
+          variant="bordered"
+          label="项目经历"
+          labelPlacement="outside"
           aria-label="选择项目经历"
-          className={SELECT_CLASS}
-          value={selection.personalId ?? ''}
-          disabled={personalItems.length === 0}
-          onChange={(event) => onSelectExperience('personal', event.target.value)}
+          placeholder="暂无项目经历"
+          className="mt-4 mb-2.5"
+          isDisabled={personalItems.length === 0}
+          selectedKeys={selection.personalId ? new Set([selection.personalId]) : new Set()}
+          onSelectionChange={(keys) => {
+            const nextId = extractSingleKey(keys)
+            if (nextId) controller.selectExperience('personal', nextId)
+          }}
         >
-          {personalItems.length === 0 ? (
-            <option value="">暂无项目经历</option>
-          ) : (
-            personalItems.map((item, idx) => {
-              const title = richTextToPlainText(item.title) || '未命名项目'
-              return (
-                <option key={item.id} value={item.id}>
-                  {`${idx + 1}. ${title}`}
-                </option>
-              )
-            })
-          )}
-        </select>
+          {personalItems.map((item, idx) => {
+            const title = richTextToPlainText(item.title) || '未命名项目'
+            return <SelectItem key={item.id}>{`${idx + 1}. ${title}`}</SelectItem>
+          })}
+        </Select>
 
         <div className="grid grid-cols-2 gap-2">
           <Button
             size="sm"
             variant="bordered"
             className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
-            onPress={onAddPersonal}
+            onPress={controller.addPersonalEntry}
           >
             ＋ 增加项目经历
           </Button>
@@ -362,7 +345,7 @@ export function EditorSidebar({
             color="danger"
             className="border-[#d3dde5] bg-white font-semibold"
             isDisabled={!selection.personalId}
-            onPress={onDeletePersonal}
+            onPress={controller.deleteSelectedPersonal}
           >
             删除项目经历
           </Button>
@@ -374,8 +357,8 @@ export function EditorSidebar({
           variant="bordered"
           className="mt-3 border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
           startContent={<RotateCcw className="size-3.5" />}
-          isDisabled={!canUndoExperience}
-          onPress={onRestoreExperience}
+          isDisabled={!undoFlags.canUndoExperience}
+          onPress={controller.restoreDeletedExperience}
         >
           撤销最近一次删除
         </Button>
@@ -407,9 +390,9 @@ export function EditorSidebar({
             variant="bordered"
             className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
             startContent={<Undo2 className="size-4" />}
-            isDisabled={!canUndoText}
+            isDisabled={!undoFlags.canUndoText}
             onMouseDown={preservePaperSelection}
-            onPress={onUndoText}
+            onPress={controller.undoText}
           >
             撤销文字
           </Button>
@@ -433,7 +416,7 @@ export function EditorSidebar({
             variant="bordered"
             className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
             isDisabled={isSkillsHost || !selection.activeExperience}
-            onPress={onAddSubProject}
+            onPress={controller.addSubProject}
           >
             ＋ 增加当前经历的子项目
           </Button>
@@ -444,7 +427,7 @@ export function EditorSidebar({
             color="danger"
             className="border-[#d3dde5] bg-white font-semibold"
             isDisabled={isSkillsHost || !selection.activeProject}
-            onPress={onDeleteSubProject}
+            onPress={controller.deleteSelectedSubProject}
           >
             删除当前子项目
           </Button>

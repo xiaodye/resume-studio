@@ -4,7 +4,8 @@ import { createDefaultWorkspaceData } from '@/domain/default-template'
 import {
   type BulletHost,
   type ExperienceSectionKey,
-  findSubProject,
+  type ProjectRef,
+  findExperienceEntry,
   getBulletsForHost,
   hasBulletHost,
   insertBullet,
@@ -37,11 +38,20 @@ import {
   workspaceStoreSchema,
 } from '@/domain/resume-schema'
 
+import { focusTargetId } from './focus-target'
 import {
   type StorageAdapter,
   WORKSPACE_STORAGE_KEY,
   createBrowserLocalStorageAdapter,
 } from './storage'
+import {
+  type SelectedBulletRef,
+  type SelectedExperienceRef,
+  type WorkspaceSelection,
+  applyExperienceSelection,
+  createInitialSelection,
+  reconcileSelection,
+} from './workspace-selection'
 
 export type SaveStatusKind = 'idle' | 'saving' | 'saved' | 'degraded'
 
@@ -49,32 +59,6 @@ export interface SaveStatus {
   kind: SaveStatusKind
   message: string
   updatedAt?: string
-}
-
-export interface SelectedProjectRef {
-  section: ExperienceSectionKey
-  entryId: string
-  projectId: string
-}
-
-export interface SelectedExperienceRef {
-  section: ExperienceSectionKey
-  entryId: string
-}
-
-export interface SelectedBulletRef {
-  host: BulletHost
-  bulletId: string
-}
-
-export interface WorkspaceSelection {
-  educationId: string | null
-  internshipId: string | null
-  personalId: string | null
-  activeExperience: SelectedExperienceRef | null
-  activeProject: SelectedProjectRef | null
-  bulletHost: BulletHost | null
-  bullet: SelectedBulletRef | null
 }
 
 export interface DeletedEducationItem {
@@ -123,12 +107,15 @@ export interface WorkspaceControllerOptions {
 }
 
 export interface BulletUndoStatus {
-  hasDeleted: boolean
   canRestore: boolean
   blockedByDeletedProject: boolean
 }
 
 const MAX_TEXT_UNDO_DEPTH = 50
+
+function makeSavingStatus(updatedAt: string): SaveStatus {
+  return { kind: 'saving', message: '保存中...', updatedAt }
+}
 
 function getActiveSnapshot(workspace: WorkspaceStoreData): ResumeSnapshot {
   if (workspace.activeSlot !== null) {
@@ -138,150 +125,25 @@ function getActiveSnapshot(workspace: WorkspaceStoreData): ResumeSnapshot {
   return workspace.draft
 }
 
-function createInitialSelection(doc: ResumeDocument): WorkspaceSelection {
-  const firstEdu = doc.sections.education.items[0]?.id ?? null
-  const firstIntern = doc.sections.internships.items[0] ?? null
-  const firstPersonal = doc.sections.personal.items[0] ?? null
-
-  let activeExperience: SelectedExperienceRef | null = null
-  let activeProject: SelectedProjectRef | null = null
-
-  if (firstIntern) {
-    activeExperience = { section: 'internships', entryId: firstIntern.id }
-    const firstProj = firstIntern.projects[0]
-    if (firstProj) {
-      activeProject = {
-        section: 'internships',
-        entryId: firstIntern.id,
-        projectId: firstProj.id,
-      }
-    }
-  } else if (firstPersonal) {
-    activeExperience = { section: 'personal', entryId: firstPersonal.id }
-    const firstProj = firstPersonal.projects[0]
-    if (firstProj) {
-      activeProject = {
-        section: 'personal',
-        entryId: firstPersonal.id,
-        projectId: firstProj.id,
-      }
-    }
-  }
-
-  const bulletHost: BulletHost | null = activeProject
-    ? { kind: 'project', ...activeProject }
-    : { kind: 'skills' }
-
-  return {
-    educationId: firstEdu,
-    internshipId: firstIntern?.id ?? null,
-    personalId: firstPersonal?.id ?? null,
-    activeExperience,
-    activeProject,
-    bulletHost,
-    bullet: null,
-  }
-}
-
-function reconcileSelection(
-  doc: ResumeDocument,
-  current: WorkspaceSelection,
-): WorkspaceSelection {
-  const eduItems = doc.sections.education.items
-  const educationId =
-    current.educationId && eduItems.some((item) => item.id === current.educationId)
-      ? current.educationId
-      : (eduItems[0]?.id ?? null)
-
-  const internItems = doc.sections.internships.items
-  const internshipId =
-    current.internshipId && internItems.some((item) => item.id === current.internshipId)
-      ? current.internshipId
-      : (internItems[0]?.id ?? null)
-
-  const personalItems = doc.sections.personal.items
-  const personalId =
-    current.personalId && personalItems.some((item) => item.id === current.personalId)
-      ? current.personalId
-      : (personalItems[0]?.id ?? null)
-
-  let activeExperience = current.activeExperience
-  if (activeExperience) {
-    const exists =
-      activeExperience.section === 'internships'
-        ? internItems.some((item) => item.id === activeExperience!.entryId)
-        : personalItems.some((item) => item.id === activeExperience!.entryId)
-    if (!exists) activeExperience = null
-  }
-  if (!activeExperience) {
-    if (internshipId) {
-      activeExperience = { section: 'internships', entryId: internshipId }
-    } else if (personalId) {
-      activeExperience = { section: 'personal', entryId: personalId }
-    }
-  }
-
-  let activeProject = current.activeProject
-  if (
-    activeProject &&
-    !findSubProject(doc, activeProject.section, activeProject.entryId, activeProject.projectId)
-  ) {
-    activeProject = null
-  }
-  if (!activeProject && activeExperience) {
-    const entry =
-      activeExperience.section === 'internships'
-        ? internItems.find((item) => item.id === activeExperience!.entryId)
-        : personalItems.find((item) => item.id === activeExperience!.entryId)
-    const firstProj = entry?.projects[0]
-    if (firstProj) {
-      activeProject = {
-        section: activeExperience.section,
-        entryId: activeExperience.entryId,
-        projectId: firstProj.id,
-      }
-    }
-  }
-
-  let bulletHost = current.bulletHost
-  if (bulletHost && !hasBulletHost(doc, bulletHost)) {
-    bulletHost = activeProject ? { kind: 'project', ...activeProject } : { kind: 'skills' }
-  }
-  if (!bulletHost) {
-    bulletHost = activeProject ? { kind: 'project', ...activeProject } : { kind: 'skills' }
-  }
-
-  let bullet = current.bullet
-  if (bullet) {
-    const list = getBulletsForHost(doc, bullet.host)
-    if (!list.some((item) => item.id === bullet!.bulletId)) {
-      bullet = null
-    }
-  }
-
-  return {
-    educationId,
-    internshipId,
-    personalId,
-    activeExperience,
-    activeProject,
-    bulletHost,
-    bullet,
-  }
-}
-
 export function getBulletUndoStatus(state: WorkspaceRuntimeState): BulletUndoStatus {
   const top = state.bulletUndoStack[state.bulletUndoStack.length - 1]
   if (!top) {
-    return { hasDeleted: false, canRestore: false, blockedByDeletedProject: false }
+    return { canRestore: false, blockedByDeletedProject: false }
   }
   const doc = getActiveSnapshot(state.workspace).document
   const hostExists = hasBulletHost(doc, top.host)
   return {
-    hasDeleted: true,
     canRestore: hostExists,
     blockedByDeletedProject: !hostExists,
   }
+}
+
+export function canRestoreTopExperience(state: WorkspaceRuntimeState): boolean {
+  const top = state.experienceUndoStack[state.experienceUndoStack.length - 1]
+  if (!top) return false
+  if (top.kind !== 'subproject') return true
+  const doc = getActiveSnapshot(state.workspace).document
+  return findExperienceEntry(doc, top.section, top.entryId) !== null
 }
 
 function updateActiveDocument(
@@ -303,16 +165,10 @@ function updateActiveDocument(
       workspace.slots[2],
     ]
     nextSlots[workspace.activeSlot] = nextSnapshot
-    return {
-      ...workspace,
-      slots: nextSlots,
-    }
+    return { ...workspace, slots: nextSlots }
   }
 
-  return {
-    ...workspace,
-    draft: nextSnapshot,
-  }
+  return { ...workspace, draft: nextSnapshot }
 }
 
 function loadInitialWorkspace(
@@ -395,16 +251,11 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
     const { workspace } = store.state
     try {
-      const serialized = JSON.stringify(workspace)
-      storage.setItem(WORKSPACE_STORAGE_KEY, serialized)
+      storage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(workspace))
       const updatedAt = getActiveSnapshot(workspace).updatedAt
       store.setState((prev) => ({
         ...prev,
-        saveStatus: {
-          kind: 'saved',
-          message: '已自动保存到本机',
-          updatedAt,
-        },
+        saveStatus: { kind: 'saved', message: '已自动保存到本机', updatedAt },
       }))
     } catch {
       store.setState((prev) => ({
@@ -419,12 +270,16 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
   const scheduleSave = () => {
     hasPendingSave = true
-    if (saveTimer !== null) {
-      clearTimeout(saveTimer)
-    }
-    saveTimer = setTimeout(() => {
-      persistNow()
-    }, debounceMs)
+    if (saveTimer !== null) clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => persistNow(), debounceMs)
+  }
+
+  const commitDocumentState = (
+    updater: (prev: WorkspaceRuntimeState, timestamp: string) => WorkspaceRuntimeState,
+  ) => {
+    const timestamp = now()
+    store.setState((prev) => updater(prev, timestamp))
+    scheduleSave()
   }
 
   const mutateDocument = (
@@ -432,112 +287,76 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     mutationOptions?: { recordTextUndo?: boolean },
   ) => {
     const recordTextUndo = mutationOptions?.recordTextUndo ?? true
-    const timestamp = now()
-    store.setState((prev) => {
+    commitDocumentState((prev, timestamp) => {
       const prevDoc = getActiveSnapshot(prev.workspace).document
-      const nextStack = recordTextUndo
-        ? [...prev.textUndoStack, prevDoc].slice(-MAX_TEXT_UNDO_DEPTH)
-        : prev.textUndoStack
       return {
         ...prev,
         workspace: updateActiveDocument(prev.workspace, updater, timestamp),
-        textUndoStack: nextStack,
-        saveStatus: {
-          kind: 'saving',
-          message: '保存中...',
-          updatedAt: timestamp,
-        },
+        textUndoStack: recordTextUndo
+          ? [...prev.textUndoStack, prevDoc].slice(-MAX_TEXT_UNDO_DEPTH)
+          : prev.textUndoStack,
+        saveStatus: makeSavingStatus(timestamp),
       }
     })
-    scheduleSave()
   }
 
   const undoText = (): boolean => {
     const { textUndoStack } = store.state
     if (textUndoStack.length === 0) return false
-
     const previousDoc = textUndoStack[textUndoStack.length - 1]!
-    const timestamp = now()
-    store.setState((prev) => ({
+    commitDocumentState((prev, timestamp) => ({
       ...prev,
       workspace: updateActiveDocument(prev.workspace, () => previousDoc, timestamp),
       revision: prev.revision + 1,
       textUndoStack: prev.textUndoStack.slice(0, -1),
       selection: reconcileSelection(previousDoc, prev.selection),
-      saveStatus: {
-        kind: 'saving',
-        message: '保存中...',
-        updatedAt: timestamp,
-      },
+      saveStatus: makeSavingStatus(timestamp),
     }))
-    scheduleSave()
     return true
   }
 
   // --- Selection actions ---
 
   const selectEducation = (educationId: string) => {
-    store.setState((prev) => {
-      if (prev.selection.educationId === educationId) return prev
-      return {
-        ...prev,
-        selection: {
-          ...prev.selection,
-          educationId,
-        },
-      }
-    })
+    store.setState((prev) =>
+      prev.selection.educationId === educationId
+        ? prev
+        : { ...prev, selection: { ...prev.selection, educationId } },
+    )
   }
 
   const selectExperience = (section: ExperienceSectionKey, entryId: string) => {
     const doc = getActiveSnapshot(store.state.workspace).document
-    const entry =
-      section === 'internships'
-        ? doc.sections.internships.items.find((item) => item.id === entryId)
-        : doc.sections.personal.items.find((item) => item.id === entryId)
+    const entry = findExperienceEntry(doc, section, entryId)
     if (!entry) return
-
-    const firstProj = entry.projects[0]
-    const activeProject: SelectedProjectRef | null = firstProj
-      ? { section, entryId, projectId: firstProj.id }
-      : null
 
     store.setState((prev) => ({
       ...prev,
-      selection: {
-        ...prev.selection,
-        internshipId: section === 'internships' ? entryId : prev.selection.internshipId,
-        personalId: section === 'personal' ? entryId : prev.selection.personalId,
-        activeExperience: { section, entryId },
-        activeProject,
-        bulletHost: activeProject ? { kind: 'project', ...activeProject } : prev.selection.bulletHost,
-        bullet: null,
-      },
+      selection: applyExperienceSelection(
+        prev.selection,
+        section,
+        entryId,
+        entry.projects[0]?.id ?? null,
+      ),
     }))
   }
 
-  const selectProject = (section: ExperienceSectionKey, entryId: string, projectId: string) => {
-    const activeProject: SelectedProjectRef = { section, entryId, projectId }
+  const selectProject = (ref: ProjectRef) => {
     store.setState((prev) => {
       const sameProject =
-        prev.selection.activeProject?.section === section &&
-        prev.selection.activeProject.entryId === entryId &&
-        prev.selection.activeProject.projectId === projectId &&
+        prev.selection.activeProject?.section === ref.section &&
+        prev.selection.activeProject.entryId === ref.entryId &&
+        prev.selection.activeProject.projectId === ref.projectId &&
         prev.selection.bulletHost?.kind === 'project'
       if (sameProject && prev.selection.bullet === null) return prev
       return {
         ...prev,
         selection: {
-          ...prev.selection,
-          internshipId: section === 'internships' ? entryId : prev.selection.internshipId,
-          personalId: section === 'personal' ? entryId : prev.selection.personalId,
-          activeExperience: { section, entryId },
-          activeProject,
-          bulletHost: { kind: 'project', ...activeProject },
+          ...applyExperienceSelection(prev.selection, ref.section, ref.entryId, ref.projectId),
           bullet:
             prev.selection.bullet &&
             prev.selection.bullet.host.kind === 'project' &&
-            prev.selection.bullet.host.projectId === projectId
+            prev.selection.bullet.host.projectId === ref.projectId
               ? prev.selection.bullet
               : null,
         },
@@ -573,16 +392,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
       return {
         ...prev,
         selection: {
-          ...prev.selection,
-          internshipId: host.section === 'internships' ? host.entryId : prev.selection.internshipId,
-          personalId: host.section === 'personal' ? host.entryId : prev.selection.personalId,
-          activeExperience: { section: host.section, entryId: host.entryId },
-          activeProject: {
-            section: host.section,
-            entryId: host.entryId,
-            projectId: host.projectId,
-          },
-          bulletHost: host,
+          ...applyExperienceSelection(prev.selection, host.section, host.entryId, host.projectId),
           bullet: { host, bulletId },
         },
       }
@@ -593,30 +403,24 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
   const addEducationEntry = () => {
     const newEntry = createNewEducationEntry()
-    const timestamp = now()
-    store.setState((prev) => {
+    commitDocumentState((prev, timestamp) => {
       const doc = getActiveSnapshot(prev.workspace).document
       const selectedIdx = doc.sections.education.items.findIndex(
         (item) => item.id === prev.selection.educationId,
       )
       const insertIndex = selectedIdx >= 0 ? selectedIdx : 0
-      const nextWorkspace = updateActiveDocument(
-        prev.workspace,
-        (currentDoc) => insertEducationEntry(currentDoc, newEntry, insertIndex),
-        timestamp,
-      )
       return {
         ...prev,
-        workspace: nextWorkspace,
-        selection: {
-          ...prev.selection,
-          educationId: newEntry.id,
-        },
-        pendingFocus: nextFocus(`edu-school:${newEntry.id}`),
-        saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
+        workspace: updateActiveDocument(
+          prev.workspace,
+          (currentDoc) => insertEducationEntry(currentDoc, newEntry, insertIndex),
+          timestamp,
+        ),
+        selection: { ...prev.selection, educationId: newEntry.id },
+        pendingFocus: nextFocus(focusTargetId.educationSchool(newEntry.id)),
+        saveStatus: makeSavingStatus(timestamp),
       }
     })
-    scheduleSave()
   }
 
   const deleteSelectedEducation = () => {
@@ -626,8 +430,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     const { nextDoc, removed } = removeEducationEntry(doc, selection.educationId)
     if (!removed) return
 
-    const timestamp = now()
-    store.setState((prev) => ({
+    commitDocumentState((prev, timestamp) => ({
       ...prev,
       workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
       educationUndoStack: [...prev.educationUndoStack, removed],
@@ -638,72 +441,64 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
             Math.min(removed.index, Math.max(0, nextDoc.sections.education.items.length - 1))
           ]?.id ?? null,
       }),
-      saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
+      saveStatus: makeSavingStatus(timestamp),
     }))
-    scheduleSave()
   }
 
   const restoreDeletedEducation = () => {
     const { educationUndoStack } = store.state
     if (educationUndoStack.length === 0) return
     const lastDeleted = educationUndoStack[educationUndoStack.length - 1]!
-    const timestamp = now()
 
-    store.setState((prev) => {
-      const nextWorkspace = updateActiveDocument(
+    commitDocumentState((prev, timestamp) => ({
+      ...prev,
+      workspace: updateActiveDocument(
         prev.workspace,
         (doc) => insertEducationEntry(doc, lastDeleted.entry, lastDeleted.index),
         timestamp,
-      )
-      return {
-        ...prev,
-        workspace: nextWorkspace,
-        revision: prev.revision + 1,
-        educationUndoStack: prev.educationUndoStack.slice(0, -1),
-        selection: {
-          ...prev.selection,
-          educationId: lastDeleted.entry.id,
-        },
-        saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
-      }
-    })
-    scheduleSave()
+      ),
+      revision: prev.revision + 1,
+      educationUndoStack: prev.educationUndoStack.slice(0, -1),
+      selection: { ...prev.selection, educationId: lastDeleted.entry.id },
+      saveStatus: makeSavingStatus(timestamp),
+    }))
   }
 
   // --- Experience & Subproject CRUD + Undo ---
 
+  const deletePersonalEntryById = (personalId: string) => {
+    const doc = getActiveSnapshot(store.state.workspace).document
+    const { nextDoc, removed } = removePersonalEntry(doc, personalId)
+    if (!removed) return
+    commitDocumentState((prev, timestamp) => ({
+      ...prev,
+      workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
+      experienceUndoStack: [
+        ...prev.experienceUndoStack,
+        { kind: 'personal', entry: removed.entry, index: removed.index },
+      ],
+      selection: reconcileSelection(nextDoc, prev.selection),
+      saveStatus: makeSavingStatus(timestamp),
+    }))
+  }
+
   const addInternshipEntry = () => {
     const entry = createNewInternshipEntry()
-    const firstProj = entry.projects[0]!
-    const timestamp = now()
-    store.setState((prev) => {
+    const firstProjId = entry.projects[0]?.id ?? null
+    commitDocumentState((prev, timestamp) => {
       const doc = getActiveSnapshot(prev.workspace).document
-      const nextWorkspace = updateActiveDocument(
-        prev.workspace,
-        (currentDoc) => insertInternshipEntry(currentDoc, entry, doc.sections.internships.items.length),
-        timestamp,
-      )
-      const activeProject: SelectedProjectRef = {
-        section: 'internships',
-        entryId: entry.id,
-        projectId: firstProj.id,
-      }
       return {
         ...prev,
-        workspace: nextWorkspace,
-        selection: {
-          ...prev.selection,
-          internshipId: entry.id,
-          activeExperience: { section: 'internships', entryId: entry.id },
-          activeProject,
-          bulletHost: { kind: 'project', ...activeProject },
-          bullet: null,
-        },
-        pendingFocus: nextFocus(`internship-company:${entry.id}`),
-        saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
+        workspace: updateActiveDocument(
+          prev.workspace,
+          (currentDoc) => insertInternshipEntry(currentDoc, entry, doc.sections.internships.items.length),
+          timestamp,
+        ),
+        selection: applyExperienceSelection(prev.selection, 'internships', entry.id, firstProjId),
+        pendingFocus: nextFocus(focusTargetId.internshipCompany(entry.id)),
+        saveStatus: makeSavingStatus(timestamp),
       }
     })
-    scheduleSave()
   }
 
   const deleteSelectedInternship = () => {
@@ -713,8 +508,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     const { nextDoc, removed } = removeInternshipEntry(doc, selection.internshipId)
     if (!removed) return
 
-    const timestamp = now()
-    store.setState((prev) => ({
+    commitDocumentState((prev, timestamp) => ({
       ...prev,
       workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
       experienceUndoStack: [
@@ -722,64 +516,33 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
         { kind: 'internship', entry: removed.entry, index: removed.index },
       ],
       selection: reconcileSelection(nextDoc, prev.selection),
-      saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
+      saveStatus: makeSavingStatus(timestamp),
     }))
-    scheduleSave()
   }
 
   const addPersonalEntry = () => {
     const entry = createNewPersonalProjectEntry()
-    const firstProj = entry.projects[0]!
-    const timestamp = now()
-    store.setState((prev) => {
+    const firstProjId = entry.projects[0]?.id ?? null
+    commitDocumentState((prev, timestamp) => {
       const doc = getActiveSnapshot(prev.workspace).document
-      const nextWorkspace = updateActiveDocument(
-        prev.workspace,
-        (currentDoc) => insertPersonalEntry(currentDoc, entry, doc.sections.personal.items.length),
-        timestamp,
-      )
-      const activeProject: SelectedProjectRef = {
-        section: 'personal',
-        entryId: entry.id,
-        projectId: firstProj.id,
-      }
       return {
         ...prev,
-        workspace: nextWorkspace,
-        selection: {
-          ...prev.selection,
-          personalId: entry.id,
-          activeExperience: { section: 'personal', entryId: entry.id },
-          activeProject,
-          bulletHost: { kind: 'project', ...activeProject },
-          bullet: null,
-        },
-        pendingFocus: nextFocus(`personal-title:${entry.id}`),
-        saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
+        workspace: updateActiveDocument(
+          prev.workspace,
+          (currentDoc) => insertPersonalEntry(currentDoc, entry, doc.sections.personal.items.length),
+          timestamp,
+        ),
+        selection: applyExperienceSelection(prev.selection, 'personal', entry.id, firstProjId),
+        pendingFocus: nextFocus(focusTargetId.personalTitle(entry.id)),
+        saveStatus: makeSavingStatus(timestamp),
       }
     })
-    scheduleSave()
   }
 
   const deleteSelectedPersonal = () => {
-    const { selection, workspace } = store.state
+    const { selection } = store.state
     if (!selection.personalId) return
-    const doc = getActiveSnapshot(workspace).document
-    const { nextDoc, removed } = removePersonalEntry(doc, selection.personalId)
-    if (!removed) return
-
-    const timestamp = now()
-    store.setState((prev) => ({
-      ...prev,
-      workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
-      experienceUndoStack: [
-        ...prev.experienceUndoStack,
-        { kind: 'personal', entry: removed.entry, index: removed.index },
-      ],
-      selection: reconcileSelection(nextDoc, prev.selection),
-      saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
-    }))
-    scheduleSave()
+    deletePersonalEntryById(selection.personalId)
   }
 
   const addSubProject = () => {
@@ -788,11 +551,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     if (!targetExp) return
 
     const doc = getActiveSnapshot(workspace).document
-    const entries =
-      targetExp.section === 'internships'
-        ? doc.sections.internships.items
-        : doc.sections.personal.items
-    const entry = entries.find((item) => item.id === targetExp.entryId)
+    const entry = findExperienceEntry(doc, targetExp.section, targetExp.entryId)
     if (!entry) return
 
     const newProject = createNewSubProject()
@@ -803,34 +562,24 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
         ? entry.projects.findIndex((p) => p.id === selection.activeProject!.projectId)
         : -1
     const insertIndex = currentIdx >= 0 ? currentIdx + 1 : entry.projects.length
-    const timestamp = now()
 
-    store.setState((prev) => {
-      const nextWorkspace = updateActiveDocument(
+    commitDocumentState((prev, timestamp) => ({
+      ...prev,
+      workspace: updateActiveDocument(
         prev.workspace,
         (currentDoc) =>
           insertSubProject(currentDoc, targetExp.section, targetExp.entryId, newProject, insertIndex),
         timestamp,
-      )
-      const activeProject: SelectedProjectRef = {
-        section: targetExp.section,
-        entryId: targetExp.entryId,
-        projectId: newProject.id,
-      }
-      return {
-        ...prev,
-        workspace: nextWorkspace,
-        selection: {
-          ...prev.selection,
-          activeProject,
-          bulletHost: { kind: 'project', ...activeProject },
-          bullet: null,
-        },
-        pendingFocus: nextFocus(`project-title:${newProject.id}`),
-        saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
-      }
-    })
-    scheduleSave()
+      ),
+      selection: applyExperienceSelection(
+        prev.selection,
+        targetExp.section,
+        targetExp.entryId,
+        newProject.id,
+      ),
+      pendingFocus: nextFocus(focusTargetId.subProjectTitle(newProject.id)),
+      saveStatus: makeSavingStatus(timestamp),
+    }))
   }
 
   const deleteSelectedSubProject = () => {
@@ -842,36 +591,17 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
     // If a personal project only has a single subproject block, delete the entire personal project entry
     if (targetProj.section === 'personal') {
-      const entry = doc.sections.personal.items.find((item) => item.id === targetProj.entryId)
+      const entry = findExperienceEntry(doc, 'personal', targetProj.entryId)
       if (entry && entry.projects.length <= 1) {
-        const { nextDoc, removed } = removePersonalEntry(doc, entry.id)
-        if (!removed) return
-        const timestamp = now()
-        store.setState((prev) => ({
-          ...prev,
-          workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
-          experienceUndoStack: [
-            ...prev.experienceUndoStack,
-            { kind: 'personal', entry: removed.entry, index: removed.index },
-          ],
-          selection: reconcileSelection(nextDoc, prev.selection),
-          saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
-        }))
-        scheduleSave()
+        deletePersonalEntryById(entry.id)
         return
       }
     }
 
-    const { nextDoc, removed } = removeSubProject(
-      doc,
-      targetProj.section,
-      targetProj.entryId,
-      targetProj.projectId,
-    )
+    const { nextDoc, removed } = removeSubProject(doc, targetProj)
     if (!removed) return
 
-    const timestamp = now()
-    store.setState((prev) => ({
+    commitDocumentState((prev, timestamp) => ({
       ...prev,
       workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
       experienceUndoStack: [
@@ -885,98 +615,44 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
         },
       ],
       selection: reconcileSelection(nextDoc, prev.selection),
-      saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
+      saveStatus: makeSavingStatus(timestamp),
     }))
-    scheduleSave()
   }
 
   const restoreDeletedExperience = (): boolean => {
+    if (!canRestoreTopExperience(store.state)) return false
     const { experienceUndoStack, workspace } = store.state
-    if (experienceUndoStack.length === 0) return false
     const top = experienceUndoStack[experienceUndoStack.length - 1]!
     const doc = getActiveSnapshot(workspace).document
-    const timestamp = now()
 
     if (top.kind === 'subproject') {
-      const entries =
-        top.section === 'internships'
-          ? doc.sections.internships.items
-          : doc.sections.personal.items
-      if (!entries.some((item) => item.id === top.entryId)) {
-        return false
-      }
       const nextDoc = insertSubProject(doc, top.section, top.entryId, top.project, top.index)
-      const activeProject: SelectedProjectRef = {
-        section: top.section,
-        entryId: top.entryId,
-        projectId: top.project.id,
-      }
-      store.setState((prev) => ({
+      commitDocumentState((prev, timestamp) => ({
         ...prev,
         workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
         revision: prev.revision + 1,
         experienceUndoStack: prev.experienceUndoStack.slice(0, -1),
-        selection: {
-          ...prev.selection,
-          internshipId: top.section === 'internships' ? top.entryId : prev.selection.internshipId,
-          personalId: top.section === 'personal' ? top.entryId : prev.selection.personalId,
-          activeExperience: { section: top.section, entryId: top.entryId },
-          activeProject,
-          bulletHost: { kind: 'project', ...activeProject },
-          bullet: null,
-        },
-        saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
+        selection: applyExperienceSelection(prev.selection, top.section, top.entryId, top.project.id),
+        saveStatus: makeSavingStatus(timestamp),
       }))
-      scheduleSave()
       return true
     }
 
-    if (top.kind === 'internship') {
-      const nextDoc = insertInternshipEntry(doc, top.entry, top.index)
-      const firstProj = top.entry.projects[0]
-      const activeProject: SelectedProjectRef | null = firstProj
-        ? { section: 'internships', entryId: top.entry.id, projectId: firstProj.id }
-        : null
-      store.setState((prev) => ({
-        ...prev,
-        workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
-        revision: prev.revision + 1,
-        experienceUndoStack: prev.experienceUndoStack.slice(0, -1),
-        selection: {
-          ...prev.selection,
-          internshipId: top.entry.id,
-          activeExperience: { section: 'internships', entryId: top.entry.id },
-          activeProject,
-          bulletHost: activeProject ? { kind: 'project', ...activeProject } : prev.selection.bulletHost,
-          bullet: null,
-        },
-        saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
-      }))
-      scheduleSave()
-      return true
-    }
+    const section: ExperienceSectionKey = top.kind === 'internship' ? 'internships' : 'personal'
+    const nextDoc =
+      top.kind === 'internship'
+        ? insertInternshipEntry(doc, top.entry, top.index)
+        : insertPersonalEntry(doc, top.entry, top.index)
+    const firstProjId = top.entry.projects[0]?.id ?? null
 
-    const nextDoc = insertPersonalEntry(doc, top.entry, top.index)
-    const firstProj = top.entry.projects[0]
-    const activeProject: SelectedProjectRef | null = firstProj
-      ? { section: 'personal', entryId: top.entry.id, projectId: firstProj.id }
-      : null
-    store.setState((prev) => ({
+    commitDocumentState((prev, timestamp) => ({
       ...prev,
       workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
       revision: prev.revision + 1,
       experienceUndoStack: prev.experienceUndoStack.slice(0, -1),
-      selection: {
-        ...prev.selection,
-        personalId: top.entry.id,
-        activeExperience: { section: 'personal', entryId: top.entry.id },
-        activeProject,
-        bulletHost: activeProject ? { kind: 'project', ...activeProject } : prev.selection.bulletHost,
-        bullet: null,
-      },
-      saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
+      selection: applyExperienceSelection(prev.selection, section, top.entry.id, firstProjId),
+      saveStatus: makeSavingStatus(timestamp),
     }))
-    scheduleSave()
     return true
   }
 
@@ -991,23 +667,18 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
     const newBullet = createNewBullet(host.kind === 'skills')
     const currentList = getBulletsForHost(doc, host)
-    const timestamp = now()
 
-    store.setState((prev) => ({
+    commitDocumentState((prev, timestamp) => ({
       ...prev,
       workspace: updateActiveDocument(
         prev.workspace,
         (currentDoc) => insertBullet(currentDoc, host, newBullet, currentList.length),
         timestamp,
       ),
-      selection: {
-        ...prev.selection,
-        bullet: { host, bulletId: newBullet.id },
-      },
-      pendingFocus: nextFocus(`bullet:${newBullet.id}`),
-      saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
+      selection: { ...prev.selection, bullet: { host, bulletId: newBullet.id } },
+      pendingFocus: nextFocus(focusTargetId.bullet(newBullet.id)),
+      saveStatus: makeSavingStatus(timestamp),
     }))
-    scheduleSave()
   }
 
   const deleteSelectedBullet = () => {
@@ -1018,61 +689,52 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     const { nextDoc, removed } = removeBullet(doc, host, bulletId)
     if (!removed) return
 
-    const timestamp = now()
-    store.setState((prev) => ({
+    commitDocumentState((prev, timestamp) => ({
       ...prev,
       workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
-      bulletUndoStack: [
-        ...prev.bulletUndoStack,
-        { host, bullet: removed.bullet, index: removed.index },
-      ],
-      selection: {
-        ...prev.selection,
-        bullet: null,
-      },
-      saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
+      bulletUndoStack: [...prev.bulletUndoStack, { host, bullet: removed.bullet, index: removed.index }],
+      selection: { ...prev.selection, bullet: null },
+      saveStatus: makeSavingStatus(timestamp),
     }))
-    scheduleSave()
   }
 
   const restoreDeletedBullet = (): boolean => {
-    const status = getBulletUndoStatus(store.state)
-    if (!status.canRestore) return false
-
+    if (!getBulletUndoStatus(store.state).canRestore) return false
     const { bulletUndoStack } = store.state
     const top = bulletUndoStack[bulletUndoStack.length - 1]!
-    const timestamp = now()
 
-    store.setState((prev) => {
-      const nextWorkspace = updateActiveDocument(
-        prev.workspace,
-        (doc) => insertBullet(doc, top.host, top.bullet, top.index),
-        timestamp,
-      )
-      const nextActiveProject: SelectedProjectRef | null =
+    commitDocumentState((prev, timestamp) => {
+      const nextSelection =
         top.host.kind === 'project'
           ? {
-              section: top.host.section,
-              entryId: top.host.entryId,
-              projectId: top.host.projectId,
+              ...applyExperienceSelection(
+                prev.selection,
+                top.host.section,
+                top.host.entryId,
+                top.host.projectId,
+              ),
+              bullet: { host: top.host, bulletId: top.bullet.id },
             }
-          : null
+          : {
+              ...prev.selection,
+              activeProject: null,
+              bulletHost: top.host,
+              bullet: { host: top.host, bulletId: top.bullet.id },
+            }
 
       return {
         ...prev,
-        workspace: nextWorkspace,
+        workspace: updateActiveDocument(
+          prev.workspace,
+          (doc) => insertBullet(doc, top.host, top.bullet, top.index),
+          timestamp,
+        ),
         revision: prev.revision + 1,
         bulletUndoStack: prev.bulletUndoStack.slice(0, -1),
-        selection: {
-          ...prev.selection,
-          activeProject: nextActiveProject,
-          bulletHost: top.host,
-          bullet: { host: top.host, bulletId: top.bullet.id },
-        },
-        saveStatus: { kind: 'saving', message: '保存中...', updatedAt: timestamp },
+        selection: nextSelection,
+        saveStatus: makeSavingStatus(timestamp),
       }
     })
-    scheduleSave()
     return true
   }
 
@@ -1139,4 +801,5 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 }
 
 export type WorkspaceController = ReturnType<typeof createWorkspaceController>
+export type { SelectedBulletRef, SelectedExperienceRef, WorkspaceSelection }
 export { getActiveSnapshot }

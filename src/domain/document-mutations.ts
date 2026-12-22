@@ -11,18 +11,18 @@ import {
 export type ExperienceSectionKey = 'internships' | 'personal'
 export type SubProjectField = 'title' | 'scope' | 'date' | 'background'
 
+export interface ProjectRef {
+  section: ExperienceSectionKey
+  entryId: string
+  projectId: string
+}
+
 export type BulletHost =
   | { kind: 'skills' }
-  | {
-      kind: 'project'
-      section: ExperienceSectionKey
-      entryId: string
-      projectId: string
-    }
+  | ({ kind: 'project' } & ProjectRef)
 
 export function isSameBulletHost(a: BulletHost | null, b: BulletHost | null): boolean {
-  if (!a || !b) return false
-  if (a.kind !== b.kind) return false
+  if (!a || !b || a.kind !== b.kind) return false
   if (a.kind === 'skills' && b.kind === 'skills') return true
   if (a.kind === 'project' && b.kind === 'project') {
     return a.section === b.section && a.entryId === b.entryId && a.projectId === b.projectId
@@ -30,17 +30,30 @@ export function isSameBulletHost(a: BulletHost | null, b: BulletHost | null): bo
   return false
 }
 
+export function getExperienceItems(
+  doc: ResumeDocument,
+  sectionKey: ExperienceSectionKey,
+): Array<InternshipEntry | PersonalProjectEntry> {
+  return sectionKey === 'internships'
+    ? doc.sections.internships.items
+    : doc.sections.personal.items
+}
+
 function insertAtIndex<T>(items: T[], item: T, index: number): T[] {
   const clamped = Math.max(0, Math.min(index, items.length))
   return [...items.slice(0, clamped), item, ...items.slice(clamped)]
 }
 
-function mapExperienceItems<T extends { id: string }>(
+function removeById<T extends { id: string }>(
   items: T[],
-  entryId: string,
-  updater: (entry: T) => T,
-): T[] {
-  return items.map((entry) => (entry.id === entryId ? updater(entry) : entry))
+  id: string,
+): { nextItems: T[]; removed: { entry: T; index: number } | null } {
+  const index = items.findIndex((item) => item.id === id)
+  if (index === -1) return { nextItems: items, removed: null }
+  return {
+    nextItems: items.filter((item) => item.id !== id),
+    removed: { entry: items[index]!, index },
+  }
 }
 
 function updateExperienceEntry(
@@ -56,10 +69,9 @@ function updateExperienceEntry(
         ...doc.sections,
         internships: {
           ...doc.sections.internships,
-          items: mapExperienceItems(doc.sections.internships.items, entryId, (entry) => ({
-            ...entry,
-            projects: updater(entry.projects),
-          })),
+          items: doc.sections.internships.items.map((entry) =>
+            entry.id === entryId ? { ...entry, projects: updater(entry.projects) } : entry,
+          ),
         },
       },
     }
@@ -71,10 +83,9 @@ function updateExperienceEntry(
       ...doc.sections,
       personal: {
         ...doc.sections.personal,
-        items: mapExperienceItems(doc.sections.personal.items, entryId, (entry) => ({
-          ...entry,
-          projects: updater(entry.projects),
-        })),
+        items: doc.sections.personal.items.map((entry) =>
+          entry.id === entryId ? { ...entry, projects: updater(entry.projects) } : entry,
+        ),
       },
     },
   }
@@ -82,39 +93,35 @@ function updateExperienceEntry(
 
 function updateExperienceSubProject(
   doc: ResumeDocument,
-  sectionKey: ExperienceSectionKey,
-  entryId: string,
-  projectId: string,
+  ref: ProjectRef,
   updater: (project: SubProject) => SubProject,
 ): ResumeDocument {
-  return updateExperienceEntry(doc, sectionKey, entryId, (projects) =>
-    projects.map((project) => (project.id === projectId ? updater(project) : project)),
+  return updateExperienceEntry(doc, ref.section, ref.entryId, (projects) =>
+    projects.map((project) => (project.id === ref.projectId ? updater(project) : project)),
   )
 }
 
-export function findSubProject(
+export function findExperienceEntry(
   doc: ResumeDocument,
   sectionKey: ExperienceSectionKey,
   entryId: string,
-  projectId: string,
-): SubProject | null {
-  const entries =
-    sectionKey === 'internships'
-      ? doc.sections.internships.items
-      : doc.sections.personal.items
-  const entry = entries.find((item) => item.id === entryId)
-  if (!entry) return null
-  return entry.projects.find((project) => project.id === projectId) ?? null
+): InternshipEntry | PersonalProjectEntry | null {
+  return getExperienceItems(doc, sectionKey).find((item) => item.id === entryId) ?? null
+}
+
+export function findSubProject(doc: ResumeDocument, ref: ProjectRef): SubProject | null {
+  const entry = findExperienceEntry(doc, ref.section, ref.entryId)
+  return entry?.projects.find((project) => project.id === ref.projectId) ?? null
 }
 
 export function hasBulletHost(doc: ResumeDocument, host: BulletHost): boolean {
   if (host.kind === 'skills') return true
-  return findSubProject(doc, host.section, host.entryId, host.projectId) !== null
+  return findSubProject(doc, host) !== null
 }
 
 export function getBulletsForHost(doc: ResumeDocument, host: BulletHost): BulletItem[] {
   if (host.kind === 'skills') return doc.sections.skills.items
-  return findSubProject(doc, host.section, host.entryId, host.projectId)?.bullets ?? []
+  return findSubProject(doc, host)?.bullets ?? []
 }
 
 // --- Inline field mutations ---
@@ -124,13 +131,7 @@ export function setHeaderField(
   field: 'name' | 'target',
   next: RichTextValue,
 ): ResumeDocument {
-  return {
-    ...doc,
-    header: {
-      ...doc.header,
-      [field]: next,
-    },
-  }
+  return { ...doc, header: { ...doc.header, [field]: next } }
 }
 
 export function setContactLine(
@@ -158,10 +159,7 @@ export function setSectionTitle(
     ...doc,
     sections: {
       ...doc.sections,
-      [sectionKey]: {
-        ...doc.sections[sectionKey],
-        title: next,
-      },
+      [sectionKey]: { ...doc.sections[sectionKey], title: next },
     },
   }
 }
@@ -247,27 +245,20 @@ export function setPersonalField(
 
 export function setSubProjectField(
   doc: ResumeDocument,
-  sectionKey: ExperienceSectionKey,
-  entryId: string,
-  projectId: string,
+  ref: ProjectRef,
   field: SubProjectField,
   next: RichTextValue,
 ): ResumeDocument {
-  return updateExperienceSubProject(doc, sectionKey, entryId, projectId, (project) => ({
-    ...project,
-    [field]: next,
-  }))
+  return updateExperienceSubProject(doc, ref, (project) => ({ ...project, [field]: next }))
 }
 
 export function setProjectBullet(
   doc: ResumeDocument,
-  sectionKey: ExperienceSectionKey,
-  entryId: string,
-  projectId: string,
+  ref: ProjectRef,
   bulletId: string,
   next: RichTextValue,
 ): ResumeDocument {
-  return updateExperienceSubProject(doc, sectionKey, entryId, projectId, (project) => ({
+  return updateExperienceSubProject(doc, ref, (project) => ({
     ...project,
     bullets: project.bullets.map((bullet) =>
       bullet.id === bulletId ? { ...bullet, content: next } : bullet,
@@ -294,25 +285,13 @@ export function insertEducationEntry(
   }
 }
 
-export function removeEducationEntry(
-  doc: ResumeDocument,
-  educationId: string,
-): { nextDoc: ResumeDocument; removed: { entry: EducationEntry; index: number } | null } {
-  const index = doc.sections.education.items.findIndex((item) => item.id === educationId)
-  if (index === -1) return { nextDoc: doc, removed: null }
-  const entry = doc.sections.education.items[index]!
+export function removeEducationEntry(doc: ResumeDocument, educationId: string) {
+  const { nextItems, removed } = removeById(doc.sections.education.items, educationId)
   return {
-    nextDoc: {
-      ...doc,
-      sections: {
-        ...doc.sections,
-        education: {
-          ...doc.sections.education,
-          items: doc.sections.education.items.filter((item) => item.id !== educationId),
-        },
-      },
-    },
-    removed: { entry, index },
+    nextDoc: removed
+      ? { ...doc, sections: { ...doc.sections, education: { ...doc.sections.education, items: nextItems } } }
+      : doc,
+    removed,
   }
 }
 
@@ -333,25 +312,16 @@ export function insertInternshipEntry(
   }
 }
 
-export function removeInternshipEntry(
-  doc: ResumeDocument,
-  internshipId: string,
-): { nextDoc: ResumeDocument; removed: { entry: InternshipEntry; index: number } | null } {
-  const index = doc.sections.internships.items.findIndex((item) => item.id === internshipId)
-  if (index === -1) return { nextDoc: doc, removed: null }
-  const entry = doc.sections.internships.items[index]!
+export function removeInternshipEntry(doc: ResumeDocument, internshipId: string) {
+  const { nextItems, removed } = removeById(doc.sections.internships.items, internshipId)
   return {
-    nextDoc: {
-      ...doc,
-      sections: {
-        ...doc.sections,
-        internships: {
-          ...doc.sections.internships,
-          items: doc.sections.internships.items.filter((item) => item.id !== internshipId),
-        },
-      },
-    },
-    removed: { entry, index },
+    nextDoc: removed
+      ? {
+          ...doc,
+          sections: { ...doc.sections, internships: { ...doc.sections.internships, items: nextItems } },
+        }
+      : doc,
+    removed,
   }
 }
 
@@ -372,25 +342,13 @@ export function insertPersonalEntry(
   }
 }
 
-export function removePersonalEntry(
-  doc: ResumeDocument,
-  personalId: string,
-): { nextDoc: ResumeDocument; removed: { entry: PersonalProjectEntry; index: number } | null } {
-  const index = doc.sections.personal.items.findIndex((item) => item.id === personalId)
-  if (index === -1) return { nextDoc: doc, removed: null }
-  const entry = doc.sections.personal.items[index]!
+export function removePersonalEntry(doc: ResumeDocument, personalId: string) {
+  const { nextItems, removed } = removeById(doc.sections.personal.items, personalId)
   return {
-    nextDoc: {
-      ...doc,
-      sections: {
-        ...doc.sections,
-        personal: {
-          ...doc.sections.personal,
-          items: doc.sections.personal.items.filter((item) => item.id !== personalId),
-        },
-      },
-    },
-    removed: { entry, index },
+    nextDoc: removed
+      ? { ...doc, sections: { ...doc.sections, personal: { ...doc.sections.personal, items: nextItems } } }
+      : doc,
+    removed,
   }
 }
 
@@ -408,25 +366,15 @@ export function insertSubProject(
 
 export function removeSubProject(
   doc: ResumeDocument,
-  sectionKey: ExperienceSectionKey,
-  entryId: string,
-  projectId: string,
+  ref: ProjectRef,
 ): { nextDoc: ResumeDocument; removed: { project: SubProject; index: number } | null } {
-  const entries =
-    sectionKey === 'internships'
-      ? doc.sections.internships.items
-      : doc.sections.personal.items
-  const entry = entries.find((item) => item.id === entryId)
+  const entry = findExperienceEntry(doc, ref.section, ref.entryId)
   if (!entry) return { nextDoc: doc, removed: null }
-  const index = entry.projects.findIndex((project) => project.id === projectId)
-  if (index === -1) return { nextDoc: doc, removed: null }
-  const project = entry.projects[index]!
-
+  const { nextItems, removed } = removeById(entry.projects, ref.projectId)
+  if (!removed) return { nextDoc: doc, removed: null }
   return {
-    nextDoc: updateExperienceEntry(doc, sectionKey, entryId, (projects) =>
-      projects.filter((item) => item.id !== projectId),
-    ),
-    removed: { project, index },
+    nextDoc: updateExperienceEntry(doc, ref.section, ref.entryId, () => nextItems),
+    removed: { project: removed.entry, index: removed.index },
   }
 }
 
@@ -449,7 +397,7 @@ export function insertBullet(
     }
   }
 
-  return updateExperienceSubProject(doc, host.section, host.entryId, host.projectId, (project) => ({
+  return updateExperienceSubProject(doc, host, (project) => ({
     ...project,
     bullets: insertAtIndex(project.bullets, bullet, index),
   }))
@@ -461,37 +409,24 @@ export function removeBullet(
   bulletId: string,
 ): { nextDoc: ResumeDocument; removed: { bullet: BulletItem; index: number } | null } {
   const list = getBulletsForHost(doc, host)
-  const index = list.findIndex((item) => item.id === bulletId)
-  if (index === -1) return { nextDoc: doc, removed: null }
-  const bullet = list[index]!
+  const { nextItems, removed } = removeById(list, bulletId)
+  if (!removed) return { nextDoc: doc, removed: null }
 
   if (host.kind === 'skills') {
     return {
       nextDoc: {
         ...doc,
-        sections: {
-          ...doc.sections,
-          skills: {
-            ...doc.sections.skills,
-            items: doc.sections.skills.items.filter((item) => item.id !== bulletId),
-          },
-        },
+        sections: { ...doc.sections, skills: { ...doc.sections.skills, items: nextItems } },
       },
-      removed: { bullet, index },
+      removed: { bullet: removed.entry, index: removed.index },
     }
   }
 
   return {
-    nextDoc: updateExperienceSubProject(
-      doc,
-      host.section,
-      host.entryId,
-      host.projectId,
-      (project) => ({
-        ...project,
-        bullets: project.bullets.filter((item) => item.id !== bulletId),
-      }),
-    ),
-    removed: { bullet, index },
+    nextDoc: updateExperienceSubProject(doc, host, (project) => ({
+      ...project,
+      bullets: nextItems,
+    })),
+    removed: { bullet: removed.entry, index: removed.index },
   }
 }
