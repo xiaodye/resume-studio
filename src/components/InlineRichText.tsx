@@ -10,17 +10,14 @@ import {
 } from 'react'
 
 import { type RichTextValue } from '@/domain/resume-schema'
-import { useEditorContext } from '@/editor/EditorContext'
+import { useEditorActions } from '@/editor/EditorContext'
 import {
   isRichTextEmpty,
   parseElementToInlineNodes,
   renderInlineNodesToElement,
 } from '@/rich-text/inline-dom'
 import { linkifyInlineNodes, parseClipboardToInlineNodes } from '@/rich-text/paste-sanitize'
-import {
-  insertPastedNodesAtSelection,
-  toggleBoldInField,
-} from '@/rich-text/selection-ops'
+import { insertPastedNodesAtSelection } from '@/rich-text/selection-ops'
 
 export type InlineRichTextTag = 'h1' | 'h2' | 'p' | 'div' | 'span' | 'li'
 
@@ -114,7 +111,7 @@ export function InlineRichText({
   ariaLabel,
   dataField,
 }: InlineRichTextProps) {
-  const editor = useEditorContext()
+  const editor = useEditorActions()
   const elementRef = useRef<HTMLElement | null>(null)
   const isComposingRef = useRef(false)
   const latestValueRef = useRef<RichTextValue>(value)
@@ -192,18 +189,21 @@ export function InlineRichText({
     const el = elementRef.current
     if (!el) return
 
-    // Cmd/Ctrl + B toggles bold on the current selection
+    // Cmd/Ctrl + B toggles bold on the current selection via shared editor command
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'b') {
       event.preventDefault()
-      const selection = el.ownerDocument.getSelection()
-      if (selection && selection.rangeCount > 0) {
-        const result = toggleBoldInField(el, selection.getRangeAt(0))
-        if (result.range) {
-          editor?.rememberRange(result.range)
-        }
-        if (result.changed) {
-          emitFromDom()
-        }
+      editor?.toggleBoldSelection()
+      return
+    }
+
+    // Cmd/Ctrl + Z invokes text undo so Range-based mutations (bold/paste/link) revert cleanly
+    if (
+      (event.metaKey || event.ctrlKey) &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === 'z'
+    ) {
+      if (editor?.undoText()) {
+        event.preventDefault()
       }
       return
     }

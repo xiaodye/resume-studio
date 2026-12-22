@@ -3,7 +3,11 @@ import {
   type RichTextValue,
   type TextInlineNode,
 } from '@/domain/resume-schema'
-import { normalizeInlineNodes } from '@/rich-text/inline-dom'
+import {
+  appendLinkTextNode,
+  normalizeInlineNodes,
+  resolveElementBoldState,
+} from '@/rich-text/inline-dom'
 import { normalizeLinkUrl, splitTextWithUrls } from '@/rich-text/url-utils'
 
 const PASTE_SKIP_TAGS = new Set([
@@ -39,21 +43,6 @@ const PASTE_BLOCK_TAGS = new Set([
   'ARTICLE',
 ])
 
-function resolvePasteBold(el: HTMLElement, inheritedBold: boolean): boolean {
-  const fw = (el.style?.fontWeight ?? '').trim().toLowerCase()
-  if (fw) {
-    if (fw === 'normal' || fw === 'lighter') return false
-    if (fw === 'bold' || fw === 'bolder') return true
-    const numeric = Number(fw)
-    if (Number.isFinite(numeric)) {
-      return numeric >= 600
-    }
-  }
-  const tag = el.tagName.toUpperCase()
-  if (tag === 'B' || tag === 'STRONG') return true
-  return inheritedBold
-}
-
 function makeTextNode(text: string, bold: boolean): TextInlineNode {
   return bold ? { type: 'text', text, bold: true } : { type: 'text', text }
 }
@@ -66,13 +55,7 @@ function pushTextOrLink(
 ): void {
   if (!text) return
   if (href) {
-    const child = makeTextNode(text, bold)
-    const prev = target[target.length - 1]
-    if (prev && prev.type === 'link' && prev.href === href) {
-      prev.children.push(child)
-    } else {
-      target.push({ type: 'link', href, children: [child] })
-    }
+    appendLinkTextNode(target, href, makeTextNode(text, bold))
     return
   }
 
@@ -84,11 +67,7 @@ function pushTextOrLink(
 
   for (const part of parts) {
     if (part.href) {
-      target.push({
-        type: 'link',
-        href: part.href,
-        children: [makeTextNode(part.text, bold)],
-      })
+      appendLinkTextNode(target, part.href, makeTextNode(part.text, bold))
     } else if (part.text) {
       target.push(makeTextNode(part.text, bold))
     }
@@ -217,7 +196,7 @@ export function parseClipboardToInlineNodes(input: {
         return
       }
 
-      const nextBold = resolvePasteBold(el, inheritedBold)
+      const nextBold = resolveElementBoldState(el) ?? inheritedBold
       const nextHref =
         tag === 'A'
           ? (normalizeLinkUrl(el.getAttribute('href'), { allowBareDomain: false }) ?? activeHref)
@@ -245,7 +224,6 @@ export function parseClipboardToInlineNodes(input: {
       walk(child, false, false, null)
     }
 
-    // Trim trailing whitespace-only text nodes
     while (nodes.length > 0) {
       const last = nodes[nodes.length - 1]
       if (last?.type === 'text' && !last.text.trim()) {

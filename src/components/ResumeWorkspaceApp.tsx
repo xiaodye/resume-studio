@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { EditorSidebar } from '@/components/EditorSidebar'
 import { LinkEditModal } from '@/components/LinkEditModal'
 import { ResumePaper } from '@/components/ResumePaper'
-import { EditorProvider, useEditorContext } from '@/editor/EditorContext'
+import { EditorProvider, useEditorUiState } from '@/editor/EditorContext'
 import { type StorageAdapter } from '@/store/storage'
 import {
   type SaveStatusKind,
@@ -34,8 +34,8 @@ const STATUS_PRESENTATION: Record<
 }
 
 function EditorFeedbackToast() {
-  const editor = useEditorContext()
-  if (!editor?.feedbackMessage) return null
+  const uiState = useEditorUiState()
+  if (!uiState?.feedbackMessage) return null
 
   return (
     <div
@@ -43,7 +43,7 @@ function EditorFeedbackToast() {
       aria-live="polite"
       className="fixed bottom-6 left-1/2 z-50 max-w-[min(520px,90vw)] -translate-x-1/2 rounded-lg bg-[#183e59] px-5 py-2.5 text-sm font-medium text-white shadow-lg"
     >
-      {editor.feedbackMessage}
+      {uiState.feedbackMessage}
     </div>
   )
 }
@@ -81,7 +81,10 @@ export function ResumeWorkspaceApp({
   const statusPresentation = STATUS_PRESENTATION[saveStatus.kind]
 
   return (
-    <EditorProvider onOpenExternalUrl={onOpenExternalUrl}>
+    <EditorProvider
+      onUndoText={controller.undoText}
+      onOpenExternalUrl={onOpenExternalUrl}
+    >
       <div className="min-h-screen bg-[#e9eef2] text-[#192c3c]">
         <header className="sticky top-0 z-20 flex min-h-[72px] items-center justify-between gap-4 border-b border-[#d9e2e9] bg-white px-6 py-3">
           <div className="flex items-center gap-3">

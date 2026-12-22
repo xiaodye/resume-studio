@@ -176,11 +176,17 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     }, debounceMs)
   }
 
-  const mutateDocument = (updater: (doc: ResumeDocument) => ResumeDocument) => {
+  const mutateDocument = (
+    updater: (doc: ResumeDocument) => ResumeDocument,
+    options?: { recordTextUndo?: boolean },
+  ) => {
+    const recordTextUndo = options?.recordTextUndo ?? true
     const timestamp = now()
     store.setState((prev) => {
       const prevDoc = getActiveSnapshot(prev.workspace).document
-      const nextStack = [...prev.textUndoStack, prevDoc].slice(-MAX_TEXT_UNDO_DEPTH)
+      const nextStack = recordTextUndo
+        ? [...prev.textUndoStack, prevDoc].slice(-MAX_TEXT_UNDO_DEPTH)
+        : prev.textUndoStack
       return {
         ...prev,
         workspace: updateActiveDocument(prev.workspace, updater, timestamp),

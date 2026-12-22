@@ -9,11 +9,12 @@ import {
 } from '@heroui/react'
 import { type KeyboardEvent } from 'react'
 
-import { useEditorContext } from '@/editor/EditorContext'
+import { useEditorActions, useEditorUiState } from '@/editor/EditorContext'
 
 export function LinkEditModal() {
-  const editor = useEditorContext()
-  const modalState = editor?.linkModalState
+  const editor = useEditorActions()
+  const uiState = useEditorUiState()
+  const modalState = uiState?.linkModalState
 
   if (!editor || !modalState) return null
 

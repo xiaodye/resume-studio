@@ -2,7 +2,7 @@ import { Button } from '@heroui/react'
 import { Bold, Link2, Undo2 } from 'lucide-react'
 import { type MouseEvent } from 'react'
 
-import { useEditorContext } from '@/editor/EditorContext'
+import { useEditorActions } from '@/editor/EditorContext'
 
 export interface EditorSidebarProps {
   canUndoText: boolean
@@ -10,7 +10,7 @@ export interface EditorSidebarProps {
 }
 
 export function EditorSidebar({ canUndoText, onUndoText }: EditorSidebarProps) {
-  const editor = useEditorContext()
+  const editor = useEditorActions()
 
   const preservePaperSelection = (event: MouseEvent<HTMLElement>) => {
     event.preventDefault()

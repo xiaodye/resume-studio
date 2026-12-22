@@ -3,9 +3,41 @@ import {
   type RichTextValue,
   type TextInlineNode,
 } from '@/domain/resume-schema'
-import { normalizeLinkUrl, styleAnchorElement } from '@/rich-text/url-utils'
+import { applyAnchorAttributes, normalizeLinkUrl } from '@/rich-text/url-utils'
 
 const BLOCK_TAG_NAMES = new Set(['DIV', 'P', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE'])
+
+/**
+ * Resolves explicit inline boldness from an element's style or semantic tag.
+ * Returns `true`/`false` when the element explicitly sets weight, or `null` to inherit.
+ */
+export function resolveElementBoldState(el: HTMLElement): boolean | null {
+  const fw = (el.style?.fontWeight ?? '').trim().toLowerCase()
+  if (fw) {
+    if (fw === 'normal' || fw === 'lighter') return false
+    if (fw === 'bold' || fw === 'bolder') return true
+    const numeric = Number(fw)
+    if (Number.isFinite(numeric)) {
+      return numeric >= 600
+    }
+  }
+  const tag = el.tagName.toUpperCase()
+  if (tag === 'B' || tag === 'STRONG') return true
+  return null
+}
+
+export function appendLinkTextNode(
+  target: InlineNode[],
+  href: string,
+  textNode: TextInlineNode,
+): void {
+  const prev = target[target.length - 1]
+  if (prev && prev.type === 'link' && prev.href === href) {
+    prev.children.push(textNode)
+  } else {
+    target.push({ type: 'link', href, children: [textNode] })
+  }
+}
 
 function appendMergedText<T extends InlineNode>(target: T[], node: TextInlineNode): void {
   if (!node.text) return
@@ -90,7 +122,7 @@ export function renderInlineNodesToFragment(doc: Document, nodes: RichTextValue)
     }
     if (node.type === 'link') {
       const anchor = doc.createElement('a')
-      styleAnchorElement(anchor, node.href)
+      applyAnchorAttributes(anchor, node.href)
       for (const child of node.children) {
         appendTextNode(doc, anchor, child)
       }
@@ -132,12 +164,7 @@ function pushTextWithNewlines(
       ? { type: 'text', text: part, bold: true }
       : { type: 'text', text: part }
     if (activeHref && normalizeLinkUrl(activeHref, { allowBareDomain: false })) {
-      const prev = target[target.length - 1]
-      if (prev && prev.type === 'link' && prev.href === activeHref) {
-        prev.children.push(textNode)
-      } else {
-        target.push({ type: 'link', href: activeHref, children: [textNode] })
-      }
+      appendLinkTextNode(target, activeHref, textNode)
     } else {
       target.push(textNode)
     }
@@ -173,7 +200,8 @@ export function parseElementToInlineNodes(root: HTMLElement): RichTextValue {
       return
     }
 
-    const nextBold = tag === 'B' || tag === 'STRONG' ? true : inheritedBold
+    const explicitBold = resolveElementBoldState(el)
+    const nextBold = explicitBold ?? inheritedBold
     let nextHref = activeHref
     if (tag === 'A') {
       const candidate = normalizeLinkUrl(el.getAttribute('href'), { allowBareDomain: false })

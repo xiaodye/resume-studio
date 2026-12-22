@@ -14,7 +14,7 @@ export function formatLinkTitle(href: string): string {
   return `⌘/Ctrl + 点击打开链接：${href}`
 }
 
-export function styleAnchorElement(anchor: HTMLAnchorElement, href: string): void {
+export function applyAnchorAttributes(anchor: HTMLAnchorElement, href: string): void {
   anchor.setAttribute('href', href)
   anchor.setAttribute('target', '_blank')
   anchor.setAttribute('rel', 'noopener noreferrer')

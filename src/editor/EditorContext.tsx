@@ -26,21 +26,30 @@ export interface LinkModalState {
   error: string | null
 }
 
-export interface EditorContextValue {
+/**
+ * Stable editor command & DOM registry context.
+ * Separated from transient modal/toast UI state so typing in modals never re-renders paper fields.
+ */
+export interface EditorActionsContextValue {
   registerField: (element: HTMLElement, syncFromDom: () => void) => () => void
   rememberRange: (range: Range | null) => void
   toggleBoldSelection: () => void
+  undoText: () => boolean
   openLinkModal: () => void
   closeLinkModal: () => void
   updateLinkModalDraft: (patch: { text?: string; url?: string }) => void
   submitLinkModal: () => void
   removeActiveLink: () => void
   openExternalUrl: (href: string) => void
+}
+
+export interface EditorUiStateContextValue {
   linkModalState: LinkModalState
   feedbackMessage: string | null
 }
 
-const EditorContext = createContext<EditorContextValue | null>(null)
+const EditorActionsContext = createContext<EditorActionsContextValue | null>(null)
+const EditorUiStateContext = createContext<EditorUiStateContextValue | null>(null)
 
 function findClosestEditable(node: Node | null, paperRoot: HTMLElement | null): HTMLElement | null {
   if (!node || !paperRoot) return null
@@ -58,6 +67,7 @@ function defaultOpenExternalUrl(url: string): void {
 
 export interface EditorProviderProps {
   children: ReactNode
+  onUndoText: () => boolean
   onOpenExternalUrl?: (url: string) => void
 }
 
@@ -69,13 +79,20 @@ const CLOSED_LINK_MODAL: LinkModalState = {
   error: null,
 }
 
-export function EditorProvider({ children, onOpenExternalUrl }: EditorProviderProps) {
+export function EditorProvider({
+  children,
+  onUndoText,
+  onOpenExternalUrl,
+}: EditorProviderProps) {
   const fieldSyncMapRef = useRef(new WeakMap<HTMLElement, () => void>())
   const lastRangeRef = useRef<Range | null>(null)
   const pendingLinkInfoRef = useRef<LinkSelectionInfo | null>(null)
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [linkModalState, setLinkModalState] = useState<LinkModalState>(CLOSED_LINK_MODAL)
+  const linkModalStateRef = useRef(linkModalState)
+  linkModalStateRef.current = linkModalState
+
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null)
 
   const showFeedback = useCallback((message: string) => {
@@ -219,8 +236,9 @@ export function EditorProvider({ children, onOpenExternalUrl }: EditorProviderPr
       return
     }
 
-    const trimmedUrl = linkModalState.url.trim()
-    const trimmedText = linkModalState.text.trim()
+    const currentDraft = linkModalStateRef.current
+    const trimmedUrl = currentDraft.url.trim()
+    const trimmedText = currentDraft.text.trim()
 
     if (info.existingLink && !trimmedUrl) {
       removeActiveLink()
@@ -243,7 +261,7 @@ export function EditorProvider({ children, onOpenExternalUrl }: EditorProviderPr
     fieldSyncMapRef.current.get(info.field)?.()
     closeLinkModal()
     showFeedback(info.existingLink ? '链接已更新' : '链接已添加')
-  }, [closeLinkModal, linkModalState.text, linkModalState.url, removeActiveLink, showFeedback])
+  }, [closeLinkModal, removeActiveLink, showFeedback])
 
   const openExternalUrl = useCallback(
     (href: string) => {
@@ -255,38 +273,54 @@ export function EditorProvider({ children, onOpenExternalUrl }: EditorProviderPr
     [onOpenExternalUrl],
   )
 
-  const value = useMemo<EditorContextValue>(
+  const actionsValue = useMemo<EditorActionsContextValue>(
     () => ({
       registerField,
       rememberRange,
       toggleBoldSelection,
+      undoText: onUndoText,
       openLinkModal,
       closeLinkModal,
       updateLinkModalDraft,
       submitLinkModal,
       removeActiveLink,
       openExternalUrl,
-      linkModalState,
-      feedbackMessage,
     }),
     [
       registerField,
       rememberRange,
       toggleBoldSelection,
+      onUndoText,
       openLinkModal,
       closeLinkModal,
       updateLinkModalDraft,
       submitLinkModal,
       removeActiveLink,
       openExternalUrl,
-      linkModalState,
-      feedbackMessage,
     ],
   )
 
-  return <EditorContext.Provider value={value}>{children}</EditorContext.Provider>
+  const uiStateValue = useMemo<EditorUiStateContextValue>(
+    () => ({
+      linkModalState,
+      feedbackMessage,
+    }),
+    [linkModalState, feedbackMessage],
+  )
+
+  return (
+    <EditorActionsContext.Provider value={actionsValue}>
+      <EditorUiStateContext.Provider value={uiStateValue}>
+        {children}
+      </EditorUiStateContext.Provider>
+    </EditorActionsContext.Provider>
+  )
 }
 
-export function useEditorContext(): EditorContextValue | null {
-  return useContext(EditorContext)
+export function useEditorActions(): EditorActionsContextValue | null {
+  return useContext(EditorActionsContext)
+}
+
+export function useEditorUiState(): EditorUiStateContextValue | null {
+  return useContext(EditorUiStateContext)
 }
