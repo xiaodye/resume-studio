@@ -15,6 +15,7 @@ export interface AppRouterContext {
   workspaceOptions?: WorkspaceControllerOptions
   onOpenExternalUrl?: (url: string) => void
   encodeImage?: ImageEncoder
+  onPrint?: () => void
 }
 
 export const Route = createRootRouteWithContext<AppRouterContext>()({

@@ -149,12 +149,40 @@ function hexColor(fallback: string) {
   }, z.string().regex(HEX_COLOR_RE))
 }
 
+export const LAYOUT_SETTING_BOUNDS = {
+  fontSize: { min: 8.5, max: 12, defaultValue: 9.2 },
+  lineHeight: { min: 1.15, max: 1.6, defaultValue: 1.23 },
+  paraGap: { min: 0, max: 6, defaultValue: 1.3 },
+  marginX: { min: 7, max: 16, defaultValue: 9 },
+  marginY: { min: 5, max: 16, defaultValue: 6 },
+} as const
+
 export const layoutSettingsSchema = z.object({
-  fontSize: clampedNumber(8.5, 12, 9.2),
-  lineHeight: clampedNumber(1.15, 1.6, 1.23),
-  paraGap: clampedNumber(0, 6, 1.3),
-  marginX: clampedNumber(7, 16, 9),
-  marginY: clampedNumber(5, 16, 6),
+  fontSize: clampedNumber(
+    LAYOUT_SETTING_BOUNDS.fontSize.min,
+    LAYOUT_SETTING_BOUNDS.fontSize.max,
+    LAYOUT_SETTING_BOUNDS.fontSize.defaultValue,
+  ),
+  lineHeight: clampedNumber(
+    LAYOUT_SETTING_BOUNDS.lineHeight.min,
+    LAYOUT_SETTING_BOUNDS.lineHeight.max,
+    LAYOUT_SETTING_BOUNDS.lineHeight.defaultValue,
+  ),
+  paraGap: clampedNumber(
+    LAYOUT_SETTING_BOUNDS.paraGap.min,
+    LAYOUT_SETTING_BOUNDS.paraGap.max,
+    LAYOUT_SETTING_BOUNDS.paraGap.defaultValue,
+  ),
+  marginX: clampedNumber(
+    LAYOUT_SETTING_BOUNDS.marginX.min,
+    LAYOUT_SETTING_BOUNDS.marginX.max,
+    LAYOUT_SETTING_BOUNDS.marginX.defaultValue,
+  ),
+  marginY: clampedNumber(
+    LAYOUT_SETTING_BOUNDS.marginY.min,
+    LAYOUT_SETTING_BOUNDS.marginY.max,
+    LAYOUT_SETTING_BOUNDS.marginY.defaultValue,
+  ),
   brandColor: hexColor('#183e59'),
   accentColor: hexColor('#a8442f'),
   showPhoto: z.boolean().default(false),

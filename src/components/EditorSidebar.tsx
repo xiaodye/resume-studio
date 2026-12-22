@@ -2,6 +2,10 @@ import { Button, Select, SelectItem } from '@heroui/react'
 import { Bold, Link2, Plus, RotateCcw, Trash2, Undo2 } from 'lucide-react'
 import { type MouseEvent } from 'react'
 
+import {
+  ExportPdfPanel,
+  LayoutSettingsPanel,
+} from '@/components/sidebar/LayoutSettingsPanel'
 import { LogoPanel, PortraitPhotoPanel } from '@/components/sidebar/MediaPanels'
 import { extractSingleKey } from '@/components/sidebar/select-utils'
 import {
@@ -34,9 +38,11 @@ export interface EditorSidebarProps {
   undoFlags: EditorSidebarUndoFlags
   logoTargets: LogoTargetOption[]
   selectedLogoTargetKey: string | null
+  mobileToolsOpen: boolean
   encodeImage?: ImageEncoder
   onSelectLogoTargetKey: (key: string) => void
   onOpenLogoPicker: (target: ExperienceRef) => void
+  onPrintPdf: () => void
   controller: WorkspaceController
 }
 
@@ -107,9 +113,11 @@ export function EditorSidebar({
   undoFlags,
   logoTargets,
   selectedLogoTargetKey,
+  mobileToolsOpen,
   encodeImage,
   onSelectLogoTargetKey,
   onOpenLogoPicker,
+  onPrintPdf,
   controller,
 }: EditorSidebarProps) {
   const editor = useEditorActions()
@@ -128,8 +136,9 @@ export function EditorSidebar({
 
   return (
     <aside
+      id="editor-sidebar"
       aria-label="编辑工具栏"
-      className="border-r border-[#d9e2e9] bg-white px-5 py-5 lg:sticky lg:top-[72px] lg:h-[calc(100vh-72px)] lg:overflow-y-auto"
+      className={`no-print ${mobileToolsOpen ? 'block' : 'hidden'} border-r border-[#d9e2e9] bg-white px-5 py-5 lg:sticky lg:top-[72px] lg:block lg:h-[calc(100vh-72px)] lg:overflow-y-auto`}
     >
       <p className="m-0 mb-4 text-sm leading-relaxed text-[#526575]">
         直接点击右侧 A4 纸面上的任意文字即可修改；选中文字可加粗或加链接，点击任意经历或要点可快速增删与撤销。
@@ -383,7 +392,13 @@ export function EditorSidebar({
         onRemoveLogo={(target) => controller.setExperienceLogo(target.section, target.entryId, null)}
       />
 
-      {/* 5. 文字与子项目 */}
+      {/* 5. 排版设置 */}
+      <LayoutSettingsPanel
+        settings={settings}
+        onUpdateSettings={controller.updateLayoutSettings}
+      />
+
+      {/* 6. 文字与子项目 */}
       <section className="border-t border-[#d9e2e9] py-4" aria-labelledby="text-tools-heading">
         <h2 id="text-tools-heading" className="m-0 mb-2 text-[15px] font-bold text-[#192c3c]">
           文字与子项目
@@ -457,7 +472,7 @@ export function EditorSidebar({
         </p>
       </section>
 
-      {/* 6. 照片 */}
+      {/* 7. 照片 */}
       <PortraitPhotoPanel
         photoDataUrl={document.header.photoDataUrl}
         settings={settings}
@@ -465,6 +480,9 @@ export function EditorSidebar({
         onSetPhoto={controller.setPortraitPhoto}
         onSetShowPhoto={controller.setShowPhoto}
       />
+
+      {/* 8. 保存与导出 */}
+      <ExportPdfPanel onPrintPdf={onPrintPdf} />
     </aside>
   )
 }
