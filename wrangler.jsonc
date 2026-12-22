@@ -1,10 +1,13 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "<YOUR_PROJECT_NAME>",
-  // Set this to today's date
+  "name": "resume-studio",
   "compatibility_date": "2026-12-22",
+  "compatibility_flags": ["nodejs_compat"],
   "main": "@tanstack/react-start/server-entry",
-  "observability": {
-    "enabled": true,
+  "assets": {
+    "not_found_handling": "single-page-application"
   },
+  "observability": {
+    "enabled": true
+  }
 }
