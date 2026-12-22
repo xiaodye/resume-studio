@@ -26,6 +26,7 @@ export interface WorkspaceRuntimeState {
   workspace: WorkspaceStoreData
   revision: number
   saveStatus: SaveStatus
+  textUndoStack: ResumeDocument[]
 }
 
 export interface WorkspaceControllerOptions {
@@ -33,6 +34,8 @@ export interface WorkspaceControllerOptions {
   debounceMs?: number
   now?: () => string
 }
+
+const MAX_TEXT_UNDO_DEPTH = 50
 
 function getActiveSnapshot(workspace: WorkspaceStoreData): ResumeSnapshot {
   if (workspace.activeSlot !== null) {
@@ -126,6 +129,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     workspace: initial.workspace,
     revision: 1,
     saveStatus: initial.saveStatus,
+    textUndoStack: [],
   })
 
   let saveTimer: ReturnType<typeof setTimeout> | null = null
@@ -172,11 +176,42 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     }, debounceMs)
   }
 
-  const mutateDocument = (updater: (doc: ResumeDocument) => ResumeDocument) => {
+  const mutateDocument = (
+    updater: (doc: ResumeDocument) => ResumeDocument,
+    options?: { recordTextUndo?: boolean },
+  ) => {
+    const recordTextUndo = options?.recordTextUndo ?? true
+    const timestamp = now()
+    store.setState((prev) => {
+      const prevDoc = getActiveSnapshot(prev.workspace).document
+      const nextStack = recordTextUndo
+        ? [...prev.textUndoStack, prevDoc].slice(-MAX_TEXT_UNDO_DEPTH)
+        : prev.textUndoStack
+      return {
+        ...prev,
+        workspace: updateActiveDocument(prev.workspace, updater, timestamp),
+        textUndoStack: nextStack,
+        saveStatus: {
+          kind: 'saving',
+          message: '保存中...',
+          updatedAt: timestamp,
+        },
+      }
+    })
+    scheduleSave()
+  }
+
+  const undoText = (): boolean => {
+    const { textUndoStack } = store.state
+    if (textUndoStack.length === 0) return false
+
+    const previousDoc = textUndoStack[textUndoStack.length - 1]!
     const timestamp = now()
     store.setState((prev) => ({
       ...prev,
-      workspace: updateActiveDocument(prev.workspace, updater, timestamp),
+      workspace: updateActiveDocument(prev.workspace, () => previousDoc, timestamp),
+      revision: prev.revision + 1,
+      textUndoStack: prev.textUndoStack.slice(0, -1),
       saveStatus: {
         kind: 'saving',
         message: '保存中...',
@@ -184,6 +219,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
       },
     }))
     scheduleSave()
+    return true
   }
 
   const flush = () => {
@@ -203,6 +239,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     store,
     getActiveSnapshot: () => getActiveSnapshot(store.state.workspace),
     mutateDocument,
+    undoText,
     flush,
     dispose,
   }

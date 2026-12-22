@@ -12,6 +12,7 @@ import appCss from '../styles.css?url'
 
 export interface AppRouterContext {
   workspaceOptions?: WorkspaceControllerOptions
+  onOpenExternalUrl?: (url: string) => void
 }
 
 export const Route = createRootRouteWithContext<AppRouterContext>()({
@@ -43,7 +44,7 @@ export const Route = createRootRouteWithContext<AppRouterContext>()({
   shellComponent: RootDocument,
 })
 
-function RootLayout() {
+export function RootLayout() {
   return (
     <HeroUIProvider locale="zh-CN">
       <Outlet />

@@ -1,30 +1,19 @@
-import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { layoutSettingsSchema, workspaceStoreSchema } from '@/domain/resume-schema'
-import { getRouter } from '@/router'
 import {
   type StorageAdapter,
   WORKSPACE_STORAGE_KEY,
   createMemoryStorage,
 } from '@/store/storage'
+import { renderFullApp as renderApp } from '@/test/render-app'
 
 async function renderFullApp(
   storage: StorageAdapter = createMemoryStorage(),
   debounceMs = 350,
 ) {
-  const router = getRouter({
-    history: createMemoryHistory({ initialEntries: ['/'] }),
-    context: {
-      workspaceOptions: {
-        storage,
-        debounceMs,
-      },
-    },
-  })
-  await router.load()
-  return render(<RouterProvider router={router} />)
+  return renderApp({ storage, debounceMs })
 }
 
 function placeCaretAtEnd(element: HTMLElement) {
