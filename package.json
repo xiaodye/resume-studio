@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "node scripts/e2e-print-check.mjs"
   },
   "dependencies": {
     "@heroui/react": "^2.8.10",
@@ -41,6 +42,7 @@
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.0.1",
     "jsdom": "^26.1.0",
+    "playwright-core": "^1.66.1",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
     "vitest": "^5.1.2"

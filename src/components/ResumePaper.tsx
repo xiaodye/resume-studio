@@ -39,6 +39,8 @@ export interface ResumePaperProps {
   revision: number
   selection: WorkspaceSelection
   pendingFocus: PendingFocusRequest | null
+  scale?: number
+  onPaperElementChange?: (element: HTMLElement | null) => void
   onMutateDocument: (updater: (doc: ResumeDocument) => ResumeDocument) => void
   onSelectEducation: (educationId: string) => void
   onSelectExperience: (section: ExperienceSectionKey, entryId: string) => void
@@ -274,6 +276,8 @@ export function ResumePaper({
   revision,
   selection,
   pendingFocus,
+  scale = 1,
+  onPaperElementChange,
   onMutateDocument,
   onSelectEducation,
   onSelectExperience,
@@ -285,6 +289,11 @@ export function ResumePaper({
 }: ResumePaperProps) {
   const paperRef = useRef<HTMLElement | null>(null)
   const { header, sections } = document
+
+  const setPaperRef = (node: HTMLElement | null) => {
+    paperRef.current = node
+    onPaperElementChange?.(node)
+  }
 
   useEffect(() => {
     if (!pendingFocus || !paperRef.current) return
@@ -314,13 +323,17 @@ export function ResumePaper({
       : null
 
   const paperClassName = settings.showPhoto ? 'resume-paper' : 'resume-paper hide-photo'
+  const paperStyle: CSSProperties = {
+    ...toPaperCssVars(settings),
+    transform: `scale(${scale})`,
+  }
 
   return (
     <article
-      ref={paperRef}
+      ref={setPaperRef}
       id="resume"
       className={paperClassName}
-      style={toPaperCssVars(settings)}
+      style={paperStyle}
       aria-label="可编辑简历"
     >
       {/* 1. 个人信息 */}

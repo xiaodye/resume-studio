@@ -17,6 +17,7 @@ export interface RenderAppOptions {
   debounceMs?: number
   onOpenExternalUrl?: (url: string) => void
   encodeImage?: ImageEncoder
+  onPrint?: () => void
 }
 
 export async function renderFullApp(options?: RenderAppOptions) {
@@ -41,6 +42,7 @@ export async function renderFullApp(options?: RenderAppOptions) {
       },
       onOpenExternalUrl: options?.onOpenExternalUrl,
       encodeImage: options?.encodeImage,
+      onPrint: options?.onPrint,
     },
   })
   await router.load()

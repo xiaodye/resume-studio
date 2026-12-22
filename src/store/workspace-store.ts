@@ -39,6 +39,7 @@ import {
   type ResumeSnapshot,
   type SubProject,
   type WorkspaceStoreData,
+  layoutSettingsSchema,
   workspaceStoreSchema,
 } from '@/domain/resume-schema'
 
@@ -796,11 +797,15 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
   }
 
   const setShowPhoto = (showPhoto: boolean) => {
+    updateLayoutSettings({ showPhoto })
+  }
+
+  const updateLayoutSettings = (patch: Partial<LayoutSettings>) => {
     commitDocumentState((prev, timestamp) => ({
       ...prev,
       workspace: updateActiveSettings(
         prev.workspace,
-        (settings) => ({ ...settings, showPhoto }),
+        (current) => layoutSettingsSchema.parse({ ...current, ...patch }),
         timestamp,
       ),
       saveStatus: makeSavingStatus(timestamp),
@@ -865,6 +870,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     setExperienceLogo,
     setPortraitPhoto,
     setShowPhoto,
+    updateLayoutSettings,
     clearPendingFocus,
     resetForLoadedWorkspace,
     flush,

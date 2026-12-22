@@ -457,6 +457,81 @@
 }
 
 @media print {
+  html,
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print,
+  .workbench-topbar,
+  aside,
+  .canvas-toolbar,
+  .edit-help,
+  [role="alert"],
+  [role="dialog"],
+  [data-slot="backdrop"] {
+    display: none !important;
+  }
+
+  .workbench-shell,
+  .workbench-grid,
+  .stage-area,
+  .stage,
+  .paper-wrap {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  .resume-paper {
+    width: auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+    overflow: visible !important;
+  }
+
+  .resume-paper [contenteditable] {
+    outline: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+
+  .resume-paper .project.selected,
+  .resume-paper [data-section="skills"].selected,
+  .resume-paper .project li.selected,
+  .resume-paper [data-section="skills"] li.selected {
+    outline: none !important;
+  }
+
+  .resume-paper .project li[contenteditable],
+  .resume-paper [data-section="skills"] li[contenteditable],
+  .resume-paper [contenteditable]:empty,
+  .resume-paper [contenteditable][data-empty="true"] {
+    min-height: 0 !important;
+    min-width: 0 !important;
+  }
+
+  .resume-paper .school-badge[data-empty="true"] {
+    display: none !important;
+  }
+
   .resume-paper .logo-slot {
     outline: none !important;
     background: none !important;
@@ -465,5 +540,37 @@
 
   .resume-paper .portrait-area.empty {
     display: none !important;
+  }
+
+  .resume-paper .section-title,
+  .resume-paper .company-bar,
+  .resume-paper .project-heading,
+  .resume-paper .personal-heading,
+  .resume-paper .project-background {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .resume-paper .project {
+    break-inside: auto;
+  }
+
+  .resume-paper .education-entry,
+  .resume-paper .project li,
+  .resume-paper [data-section="skills"] li,
+  .resume-paper .portrait,
+  .resume-paper .company-logo,
+  .resume-paper .personal-heading img {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .resume-paper a {
+    color: var(--brand) !important;
+    text-decoration: underline !important;
+    text-decoration-color: rgba(24, 62, 89, 0.42) !important;
+    text-decoration-color: color-mix(in srgb, var(--brand) 45%, transparent) !important;
+    text-decoration-thickness: 0.6pt !important;
+    text-underline-offset: 1.6pt !important;
   }
 }
