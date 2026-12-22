@@ -18,9 +18,7 @@ export function createBrowserLocalStorageAdapter(): StorageAdapter {
   }
 }
 
-export function createMemoryStorage(initial: Record<string, string> = {}): StorageAdapter & {
-  snapshot(): Record<string, string>
-} {
+export function createMemoryStorage(initial: Record<string, string> = {}): StorageAdapter {
   const data = new Map<string, string>(Object.entries(initial))
   return {
     getItem(key: string): string | null {
@@ -28,9 +26,6 @@ export function createMemoryStorage(initial: Record<string, string> = {}): Stora
     },
     setItem(key: string, value: string): void {
       data.set(key, value)
-    },
-    snapshot(): Record<string, string> {
-      return Object.fromEntries(data.entries())
     },
   }
 }

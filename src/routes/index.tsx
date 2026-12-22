@@ -8,5 +8,11 @@ export const Route = createFileRoute('/')({
 })
 
 function HomePage() {
-  return <ResumeWorkspaceApp />
+  const { workspaceOptions } = Route.useRouteContext()
+  return (
+    <ResumeWorkspaceApp
+      storage={workspaceOptions?.storage}
+      debounceMs={workspaceOptions?.debounceMs}
+    />
+  )
 }

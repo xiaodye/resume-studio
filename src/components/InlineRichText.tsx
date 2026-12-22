@@ -1,6 +1,7 @@
 import {
   type FormEvent,
   type KeyboardEvent,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -26,6 +27,41 @@ export interface InlineRichTextProps {
   dataField: string
 }
 
+function hasVisibleContentAfter(node: Node, boundary: HTMLElement): boolean {
+  let current: Node | null = node
+  while (current && current !== boundary) {
+    let sibling = current.nextSibling
+    while (sibling) {
+      if (sibling.nodeType === Node.TEXT_NODE && (sibling.textContent ?? '').length > 0) {
+        return true
+      }
+      if (sibling.nodeType === Node.ELEMENT_NODE) {
+        const el = sibling as HTMLElement
+        if (el.getAttribute('data-sentinel') !== 'true') {
+          return true
+        }
+      }
+      sibling = sibling.nextSibling
+    }
+    current = current.parentNode
+  }
+  return false
+}
+
+function pruneObsoleteSentinels(container: HTMLElement): void {
+  const sentinels = container.querySelectorAll('br[data-sentinel="true"]')
+  for (const sentinel of Array.from(sentinels)) {
+    const prev = sentinel.previousSibling
+    const precededByBreak =
+      prev !== null &&
+      prev.nodeType === Node.ELEMENT_NODE &&
+      (prev as HTMLElement).tagName.toUpperCase() === 'BR'
+    if (!precededByBreak || hasVisibleContentAfter(sentinel, container)) {
+      sentinel.remove()
+    }
+  }
+}
+
 function insertInlineBreakAtSelection(container: HTMLElement): boolean {
   const doc = container.ownerDocument
   const selection = doc.getSelection()
@@ -39,23 +75,13 @@ function insertInlineBreakAtSelection(container: HTMLElement): boolean {
   const br = doc.createElement('br')
   range.insertNode(br)
 
-  // Check if there is any visible content after the inserted <br>.
-  // If not, ensure a sentinel <br> follows so the browser places the caret on the new line.
-  const hasTrailingContent = (() => {
-    let sibling: Node | null = br.nextSibling
-    while (sibling) {
-      if (sibling.nodeType === Node.TEXT_NODE && (sibling.textContent ?? '').length > 0) {
-        return true
-      }
-      if (sibling.nodeType === Node.ELEMENT_NODE) {
-        return true
-      }
-      sibling = sibling.nextSibling
-    }
-    return false
-  })()
+  const needsSentinel = !hasVisibleContentAfter(br, container)
+  const existingSentinelAfter =
+    br.nextSibling !== null &&
+    br.nextSibling.nodeType === Node.ELEMENT_NODE &&
+    (br.nextSibling as HTMLElement).getAttribute('data-sentinel') === 'true'
 
-  if (!hasTrailingContent) {
+  if (needsSentinel && !existingSentinelAfter) {
     const sentinel = doc.createElement('br')
     sentinel.setAttribute('data-sentinel', 'true')
     br.parentNode?.insertBefore(sentinel, br.nextSibling)
@@ -95,6 +121,15 @@ export function InlineRichText({
     }
   }
 
+  const emitFromDom = useCallback(() => {
+    const el = elementRef.current
+    if (!el) return
+    pruneObsoleteSentinels(el)
+    const parsed = parseElementToInlineNodes(el)
+    syncEmptyAttribute(el, parsed)
+    onChangeRef.current(parsed)
+  }, [])
+
   // Only synchronize DOM from model on mount or when external revision increments.
   // Never overwrite DOM while the user is typing so caret position never jumps.
   useLayoutEffect(() => {
@@ -113,9 +148,7 @@ export function InlineRichText({
         event.preventDefault()
         if (!multiline) return
         if (insertInlineBreakAtSelection(el)) {
-          const parsed = parseElementToInlineNodes(el)
-          syncEmptyAttribute(el, parsed)
-          onChangeRef.current(parsed)
+          emitFromDom()
         }
       }
     }
@@ -124,15 +157,7 @@ export function InlineRichText({
     return () => {
       el.removeEventListener('beforeinput', handleBeforeInput)
     }
-  }, [multiline])
-
-  const emitFromDom = () => {
-    const el = elementRef.current
-    if (!el) return
-    const parsed = parseElementToInlineNodes(el)
-    syncEmptyAttribute(el, parsed)
-    onChangeRef.current(parsed)
-  }
+  }, [multiline, emitFromDom])
 
   const handleInput = (_event: FormEvent<HTMLElement>) => {
     if (isComposingRef.current) return
@@ -171,6 +196,7 @@ export function InlineRichText({
   const handleBlur = () => {
     const el = elementRef.current
     if (!el) return
+    pruneObsoleteSentinels(el)
     const parsed = parseElementToInlineNodes(el)
     if (isRichTextEmpty(parsed) && el.innerHTML !== '') {
       el.textContent = ''

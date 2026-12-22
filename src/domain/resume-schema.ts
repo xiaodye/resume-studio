@@ -119,10 +119,23 @@ export const resumeDocumentSchema = z.object({
   }),
 })
 
+function parseFiniteNumericInput(raw: unknown): number | null {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) ? raw : null
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim()
+    if (!trimmed) return null
+    const parsed = Number(trimmed)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  return null
+}
+
 function clampedNumber(min: number, max: number, fallback: number) {
   return z.preprocess((raw) => {
-    const num = typeof raw === 'number' ? raw : Number(raw)
-    if (!Number.isFinite(num)) return fallback
+    const num = parseFiniteNumericInput(raw)
+    if (num === null) return fallback
     return Math.min(max, Math.max(min, num))
   }, z.number().min(min).max(max))
 }

@@ -1,11 +1,12 @@
-import { Chip } from '@heroui/react'
+import { type ChipProps, Chip } from '@heroui/react'
 import { useSelector } from '@tanstack/react-store'
 import { AlertTriangle, CheckCircle2, FileText, LoaderCircle } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 
 import { ResumePaper } from '@/components/ResumePaper'
 import { type StorageAdapter } from '@/store/storage'
 import {
+  type SaveStatusKind,
   createWorkspaceController,
   getActiveSnapshot,
 } from '@/store/workspace-store'
@@ -13,6 +14,19 @@ import {
 export interface ResumeWorkspaceAppProps {
   storage?: StorageAdapter
   debounceMs?: number
+}
+
+const STATUS_PRESENTATION: Record<
+  SaveStatusKind,
+  { color: ChipProps['color']; renderIcon: () => ReactNode }
+> = {
+  idle: { color: 'default', renderIcon: () => <CheckCircle2 className="size-3.5" /> },
+  saving: {
+    color: 'primary',
+    renderIcon: () => <LoaderCircle className="size-3.5 animate-spin" />,
+  },
+  saved: { color: 'success', renderIcon: () => <CheckCircle2 className="size-3.5" /> },
+  degraded: { color: 'warning', renderIcon: () => <AlertTriangle className="size-3.5" /> },
 }
 
 export function ResumeWorkspaceApp({ storage, debounceMs }: ResumeWorkspaceAppProps) {
@@ -40,24 +54,7 @@ export function ResumeWorkspaceApp({ storage, debounceMs }: ResumeWorkspaceAppPr
   }, [controller])
 
   const activeSnapshot = getActiveSnapshot(workspace)
-
-  const statusChipColor =
-    saveStatus.kind === 'degraded'
-      ? 'warning'
-      : saveStatus.kind === 'saved'
-        ? 'success'
-        : saveStatus.kind === 'saving'
-          ? 'primary'
-          : 'default'
-
-  const statusIcon =
-    saveStatus.kind === 'degraded' ? (
-      <AlertTriangle className="size-3.5" />
-    ) : saveStatus.kind === 'saving' ? (
-      <LoaderCircle className="size-3.5 animate-spin" />
-    ) : (
-      <CheckCircle2 className="size-3.5" />
-    )
+  const statusPresentation = STATUS_PRESENTATION[saveStatus.kind]
 
   return (
     <div className="min-h-screen bg-[#e9eef2] text-[#192c3c]">
@@ -80,8 +77,8 @@ export function ResumeWorkspaceApp({ storage, debounceMs }: ResumeWorkspaceAppPr
           <Chip
             size="sm"
             variant="flat"
-            color={statusChipColor}
-            startContent={statusIcon}
+            color={statusPresentation.color}
+            startContent={statusPresentation.renderIcon()}
             role="status"
             aria-live="polite"
           >

@@ -115,17 +115,6 @@
   margin: 0;
 }
 
-.resume-paper .portrait {
-  width: 52pt;
-  height: 75.6pt;
-  object-fit: cover;
-  display: block;
-}
-
-.resume-paper.hide-photo .portrait-area {
-  display: none;
-}
-
 /* Sections */
 .resume-paper .section-title {
   font-size: 11.6pt;
@@ -144,10 +133,6 @@
   height: 0.5pt;
   background-color: #b7c9d7;
   flex: 1;
-}
-
-.resume-paper .empty-section {
-  display: none !important;
 }
 
 /* Education */
@@ -202,14 +187,16 @@
   margin: 0;
 }
 
-/* Skills bullet list */
-.resume-paper [data-section="skills"] ul {
+/* Shared bullet list styling (skills section + project items) */
+.resume-paper [data-section="skills"] ul,
+.resume-paper .project ul {
   margin: 0;
   padding: 0 0 0 10pt;
   list-style: none;
 }
 
-.resume-paper [data-section="skills"] li {
+.resume-paper [data-section="skills"] li,
+.resume-paper .project li {
   margin: var(--para-gap) 0;
   font-size: var(--body-size);
   line-height: var(--leading);
@@ -220,7 +207,8 @@
   position: relative;
 }
 
-.resume-paper [data-section="skills"] li::before {
+.resume-paper [data-section="skills"] li::before,
+.resume-paper .project li::before {
   content: "•";
   position: absolute;
   left: -9pt;
@@ -247,25 +235,6 @@
 
 .resume-paper .company-bar.no-logo {
   grid-template-columns: minmax(52pt, auto) minmax(0, 1fr) auto;
-}
-
-.resume-paper .company-bar.no-logo > .logo-slot {
-  display: none;
-}
-
-.resume-paper .logo-slot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 22pt;
-  border-radius: 3px;
-}
-
-.resume-paper .company-logo {
-  width: 45pt;
-  height: 20pt;
-  object-fit: contain;
-  display: block;
 }
 
 .resume-paper .company-name {
@@ -332,34 +301,6 @@
   break-after: avoid;
 }
 
-.resume-paper .project ul {
-  margin: 0;
-  padding: 0 0 0 10pt;
-  list-style: none;
-}
-
-.resume-paper .project li {
-  margin: var(--para-gap) 0;
-  font-size: var(--body-size);
-  line-height: var(--leading);
-  break-inside: avoid;
-  orphans: 2;
-  widows: 2;
-  list-style: none;
-  position: relative;
-}
-
-.resume-paper .project li::before {
-  content: "•";
-  position: absolute;
-  left: -9pt;
-  top: 0;
-  color: var(--brand);
-  font-family: Arial, sans-serif;
-  font-size: 9pt;
-  line-height: inherit;
-}
-
 /* Personal project heading (unified style with work subproject heading) */
 .resume-paper .personal-heading {
   display: flex;
@@ -368,24 +309,6 @@
   margin: 4pt 0 2pt;
   line-height: 1.25;
   break-after: avoid;
-}
-
-.resume-paper .personal-heading.no-logo > .logo-slot {
-  display: none;
-}
-
-.resume-paper .personal-heading .logo-slot {
-  flex: 0 0 18pt;
-  width: 18pt;
-  min-height: 18pt;
-  align-self: center;
-}
-
-.resume-paper .personal-heading img {
-  width: 18pt;
-  height: 18pt;
-  object-fit: contain;
-  display: block;
 }
 
 .resume-paper .personal-heading .project-title {
@@ -419,19 +342,4 @@
 
 .resume-paper .personal-heading + .project.project-summary > .project-heading {
   display: none;
-}
-
-/* Hyperlinks */
-.resume-paper a {
-  color: var(--brand);
-  text-decoration: underline;
-  text-decoration-color: rgba(24, 62, 89, 0.42);
-  text-decoration-color: color-mix(in srgb, var(--brand) 45%, transparent);
-  text-decoration-thickness: 0.6pt;
-  text-underline-offset: 1.6pt;
-  cursor: pointer;
-}
-
-.resume-paper a:hover {
-  text-decoration-color: var(--brand);
 }

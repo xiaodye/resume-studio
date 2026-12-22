@@ -2,9 +2,23 @@ import { type CSSProperties } from 'react'
 
 import { InlineRichText } from '@/components/InlineRichText'
 import {
+  type ExperienceSectionKey,
+  type SubProjectField,
+  setContactLine,
+  setEducationField,
+  setHeaderField,
+  setInternshipField,
+  setPersonalField,
+  setProjectBullet,
+  setSectionTitle,
+  setSkillBullet,
+  setSubProjectField,
+} from '@/domain/document-mutations'
+import {
   type LayoutSettings,
   type ResumeDocument,
   type RichTextValue,
+  type SubProject,
 } from '@/domain/resume-schema'
 
 export interface ResumePaperProps {
@@ -12,6 +26,82 @@ export interface ResumePaperProps {
   settings: LayoutSettings
   revision: number
   onMutateDocument: (updater: (doc: ResumeDocument) => ResumeDocument) => void
+}
+
+interface SubProjectBlockProps {
+  project: SubProject
+  revision: number
+  className: string
+  bulletAriaPrefix: string
+  onUpdateField: (field: SubProjectField, next: RichTextValue) => void
+  onUpdateBullet: (bulletId: string, next: RichTextValue) => void
+}
+
+function SubProjectBlock({
+  project,
+  revision,
+  className,
+  bulletAriaPrefix,
+  onUpdateField,
+  onUpdateBullet,
+}: SubProjectBlockProps) {
+  return (
+    <section className={className} data-project={project.id}>
+      <div className="project-heading">
+        <InlineRichText
+          as="span"
+          className="project-title"
+          ariaLabel="子项目名称"
+          dataField="project-title"
+          value={project.title}
+          revision={revision}
+          onChange={(next) => onUpdateField('title', next)}
+        />
+        <InlineRichText
+          as="span"
+          className="project-scope"
+          ariaLabel="子项目职责"
+          dataField="project-scope"
+          value={project.scope}
+          revision={revision}
+          onChange={(next) => onUpdateField('scope', next)}
+        />
+        <InlineRichText
+          as="span"
+          className="date"
+          ariaLabel="子项目时间"
+          dataField="project-date"
+          value={project.date}
+          revision={revision}
+          onChange={(next) => onUpdateField('date', next)}
+        />
+      </div>
+      <InlineRichText
+        as="p"
+        className="project-background"
+        ariaLabel="项目背景"
+        dataField="project-background"
+        value={project.background}
+        revision={revision}
+        multiline
+        onChange={(next) => onUpdateField('background', next)}
+      />
+      <ul>
+        {project.bullets.map((bullet, bulletIndex) => (
+          <InlineRichText
+            key={bullet.id}
+            as="li"
+            ariaLabel={`${bulletAriaPrefix} ${bulletIndex + 1}`}
+            dataField="project-bullet"
+            value={bullet.content}
+            revision={revision}
+            multiline
+            onChange={(next) => onUpdateBullet(bullet.id, next)}
+          />
+        ))}
+      </ul>
+    </section>
+  )
 }
 
 function toPaperCssVars(settings: LayoutSettings): CSSProperties {
@@ -34,240 +124,32 @@ export function ResumePaper({
 }: ResumePaperProps) {
   const { header, sections } = document
 
-  const updateHeaderField = (field: 'name' | 'target', next: RichTextValue) => {
-    onMutateDocument((doc) => ({
-      ...doc,
-      header: {
-        ...doc.header,
-        [field]: next,
-      },
-    }))
-  }
-
-  const updateContactLine = (id: string, next: RichTextValue) => {
-    onMutateDocument((doc) => ({
-      ...doc,
-      header: {
-        ...doc.header,
-        contacts: doc.header.contacts.map((line) =>
-          line.id === id ? { ...line, content: next } : line,
-        ),
-      },
-    }))
-  }
-
-  const updateSectionTitle = (
-    sectionKey: keyof ResumeDocument['sections'],
-    next: RichTextValue,
-  ) => {
-    onMutateDocument((doc) => ({
-      ...doc,
-      sections: {
-        ...doc.sections,
-        [sectionKey]: {
-          ...doc.sections[sectionKey],
-          title: next,
-        },
-      },
-    }))
-  }
-
-  const updateEducationField = (
-    id: string,
-    field: 'school' | 'badge' | 'major' | 'date' | 'detail',
-    next: RichTextValue,
-  ) => {
-    onMutateDocument((doc) => ({
-      ...doc,
-      sections: {
-        ...doc.sections,
-        education: {
-          ...doc.sections.education,
-          items: doc.sections.education.items.map((item) =>
-            item.id === id ? { ...item, [field]: next } : item,
-          ),
-        },
-      },
-    }))
-  }
-
-  const updateSkillBullet = (id: string, next: RichTextValue) => {
-    onMutateDocument((doc) => ({
-      ...doc,
-      sections: {
-        ...doc.sections,
-        skills: {
-          ...doc.sections.skills,
-          items: doc.sections.skills.items.map((item) =>
-            item.id === id ? { ...item, content: next } : item,
-          ),
-        },
-      },
-    }))
-  }
-
-  const updateInternshipField = (
-    id: string,
-    field: 'company' | 'role' | 'date',
-    next: RichTextValue,
-  ) => {
-    onMutateDocument((doc) => ({
-      ...doc,
-      sections: {
-        ...doc.sections,
-        internships: {
-          ...doc.sections.internships,
-          items: doc.sections.internships.items.map((item) =>
-            item.id === id ? { ...item, [field]: next } : item,
-          ),
-        },
-      },
-    }))
-  }
-
-  const updateSubProjectField = (
-    sectionKey: 'internships' | 'personal',
+  const updateSubProject = (
+    sectionKey: ExperienceSectionKey,
     entryId: string,
     projectId: string,
-    field: 'title' | 'scope' | 'date' | 'background',
+    field: SubProjectField,
     next: RichTextValue,
   ) => {
-    onMutateDocument((doc) => {
-      if (sectionKey === 'internships') {
-        return {
-          ...doc,
-          sections: {
-            ...doc.sections,
-            internships: {
-              ...doc.sections.internships,
-              items: doc.sections.internships.items.map((entry) =>
-                entry.id === entryId
-                  ? {
-                      ...entry,
-                      projects: entry.projects.map((project) =>
-                        project.id === projectId ? { ...project, [field]: next } : project,
-                      ),
-                    }
-                  : entry,
-              ),
-            },
-          },
-        }
-      }
-
-      return {
-        ...doc,
-        sections: {
-          ...doc.sections,
-          personal: {
-            ...doc.sections.personal,
-            items: doc.sections.personal.items.map((entry) =>
-              entry.id === entryId
-                ? {
-                    ...entry,
-                    projects: entry.projects.map((project) =>
-                      project.id === projectId ? { ...project, [field]: next } : project,
-                    ),
-                  }
-                : entry,
-            ),
-          },
-        },
-      }
-    })
+    onMutateDocument((doc) => setSubProjectField(doc, sectionKey, entryId, projectId, field, next))
   }
 
-  const updateProjectBullet = (
-    sectionKey: 'internships' | 'personal',
+  const updateBullet = (
+    sectionKey: ExperienceSectionKey,
     entryId: string,
     projectId: string,
     bulletId: string,
     next: RichTextValue,
   ) => {
-    onMutateDocument((doc) => {
-      if (sectionKey === 'internships') {
-        return {
-          ...doc,
-          sections: {
-            ...doc.sections,
-            internships: {
-              ...doc.sections.internships,
-              items: doc.sections.internships.items.map((entry) =>
-                entry.id === entryId
-                  ? {
-                      ...entry,
-                      projects: entry.projects.map((project) =>
-                        project.id === projectId
-                          ? {
-                              ...project,
-                              bullets: project.bullets.map((bullet) =>
-                                bullet.id === bulletId ? { ...bullet, content: next } : bullet,
-                              ),
-                            }
-                          : project,
-                      ),
-                    }
-                  : entry,
-              ),
-            },
-          },
-        }
-      }
-
-      return {
-        ...doc,
-        sections: {
-          ...doc.sections,
-          personal: {
-            ...doc.sections.personal,
-            items: doc.sections.personal.items.map((entry) =>
-              entry.id === entryId
-                ? {
-                    ...entry,
-                    projects: entry.projects.map((project) =>
-                      project.id === projectId
-                        ? {
-                            ...project,
-                            bullets: project.bullets.map((bullet) =>
-                              bullet.id === bulletId ? { ...bullet, content: next } : bullet,
-                            ),
-                          }
-                        : project,
-                    ),
-                  }
-                : entry,
-            ),
-          },
-        },
-      }
-    })
+    onMutateDocument((doc) =>
+      setProjectBullet(doc, sectionKey, entryId, projectId, bulletId, next),
+    )
   }
-
-  const updatePersonalField = (
-    id: string,
-    field: 'title' | 'role' | 'date',
-    next: RichTextValue,
-  ) => {
-    onMutateDocument((doc) => ({
-      ...doc,
-      sections: {
-        ...doc.sections,
-        personal: {
-          ...doc.sections.personal,
-          items: doc.sections.personal.items.map((item) =>
-            item.id === id ? { ...item, [field]: next } : item,
-          ),
-        },
-      },
-    }))
-  }
-
-  const paperClassName = settings.showPhoto ? 'resume-paper' : 'resume-paper hide-photo'
 
   return (
     <article
       id="resume"
-      className={paperClassName}
+      className="resume-paper"
       style={toPaperCssVars(settings)}
       aria-label="可编辑简历"
     >
@@ -281,7 +163,7 @@ export function ResumePaper({
             dataField="person-name"
             value={header.name}
             revision={revision}
-            onChange={(next) => updateHeaderField('name', next)}
+            onChange={(next) => onMutateDocument((doc) => setHeaderField(doc, 'name', next))}
           />
           <InlineRichText
             as="p"
@@ -291,7 +173,7 @@ export function ResumePaper({
             value={header.target}
             revision={revision}
             multiline
-            onChange={(next) => updateHeaderField('target', next)}
+            onChange={(next) => onMutateDocument((doc) => setHeaderField(doc, 'target', next))}
           />
           <div className="contacts">
             {header.contacts.map((line, index) => (
@@ -303,7 +185,7 @@ export function ResumePaper({
                 dataField="contact-line"
                 value={line.content}
                 revision={revision}
-                onChange={(next) => updateContactLine(line.id, next)}
+                onChange={(next) => onMutateDocument((doc) => setContactLine(doc, line.id, next))}
               />
             ))}
           </div>
@@ -311,10 +193,7 @@ export function ResumePaper({
       </header>
 
       {/* 2. 教育背景 */}
-      <section
-        data-section="education"
-        className={sections.education.items.length === 0 ? 'empty-section' : undefined}
-      >
+      <section data-section="education">
         <InlineRichText
           as="h2"
           className="section-title"
@@ -322,7 +201,7 @@ export function ResumePaper({
           dataField="section-title"
           value={sections.education.title}
           revision={revision}
-          onChange={(next) => updateSectionTitle('education', next)}
+          onChange={(next) => onMutateDocument((doc) => setSectionTitle(doc, 'education', next))}
         />
         {sections.education.items.map((entry) => (
           <div key={entry.id} className="education-entry" data-education={entry.id}>
@@ -335,7 +214,9 @@ export function ResumePaper({
                   dataField="school-name"
                   value={entry.school}
                   revision={revision}
-                  onChange={(next) => updateEducationField(entry.id, 'school', next)}
+                  onChange={(next) =>
+                    onMutateDocument((doc) => setEducationField(doc, entry.id, 'school', next))
+                  }
                 />
                 <InlineRichText
                   as="span"
@@ -344,7 +225,9 @@ export function ResumePaper({
                   dataField="school-badge"
                   value={entry.badge}
                   revision={revision}
-                  onChange={(next) => updateEducationField(entry.id, 'badge', next)}
+                  onChange={(next) =>
+                    onMutateDocument((doc) => setEducationField(doc, entry.id, 'badge', next))
+                  }
                 />
               </div>
               <InlineRichText
@@ -354,7 +237,9 @@ export function ResumePaper({
                 dataField="school-major"
                 value={entry.major}
                 revision={revision}
-                onChange={(next) => updateEducationField(entry.id, 'major', next)}
+                onChange={(next) =>
+                  onMutateDocument((doc) => setEducationField(doc, entry.id, 'major', next))
+                }
               />
               <InlineRichText
                 as="span"
@@ -363,7 +248,9 @@ export function ResumePaper({
                 dataField="date"
                 value={entry.date}
                 revision={revision}
-                onChange={(next) => updateEducationField(entry.id, 'date', next)}
+                onChange={(next) =>
+                  onMutateDocument((doc) => setEducationField(doc, entry.id, 'date', next))
+                }
               />
             </div>
             <InlineRichText
@@ -374,7 +261,9 @@ export function ResumePaper({
               value={entry.detail}
               revision={revision}
               multiline
-              onChange={(next) => updateEducationField(entry.id, 'detail', next)}
+              onChange={(next) =>
+                onMutateDocument((doc) => setEducationField(doc, entry.id, 'detail', next))
+              }
             />
           </div>
         ))}
@@ -389,7 +278,7 @@ export function ResumePaper({
           dataField="section-title"
           value={sections.skills.title}
           revision={revision}
-          onChange={(next) => updateSectionTitle('skills', next)}
+          onChange={(next) => onMutateDocument((doc) => setSectionTitle(doc, 'skills', next))}
         />
         <ul>
           {sections.skills.items.map((skill, index) => (
@@ -401,17 +290,14 @@ export function ResumePaper({
               value={skill.content}
               revision={revision}
               multiline
-              onChange={(next) => updateSkillBullet(skill.id, next)}
+              onChange={(next) => onMutateDocument((doc) => setSkillBullet(doc, skill.id, next))}
             />
           ))}
         </ul>
       </section>
 
       {/* 4. 工作 / 实习经历 */}
-      <section
-        data-section="internships"
-        className={sections.internships.items.length === 0 ? 'empty-section' : undefined}
-      >
+      <section data-section="internships">
         <InlineRichText
           as="h2"
           className="section-title"
@@ -419,11 +305,11 @@ export function ResumePaper({
           dataField="section-title"
           value={sections.internships.title}
           revision={revision}
-          onChange={(next) => updateSectionTitle('internships', next)}
+          onChange={(next) => onMutateDocument((doc) => setSectionTitle(doc, 'internships', next))}
         />
         {sections.internships.items.map((entry) => (
           <div key={entry.id} className="internship" data-internship={entry.id}>
-            <div className={entry.logo ? 'company-bar' : 'company-bar no-logo'}>
+            <div className="company-bar no-logo">
               <InlineRichText
                 as="span"
                 className="company-name"
@@ -431,7 +317,9 @@ export function ResumePaper({
                 dataField="company-name"
                 value={entry.company}
                 revision={revision}
-                onChange={(next) => updateInternshipField(entry.id, 'company', next)}
+                onChange={(next) =>
+                  onMutateDocument((doc) => setInternshipField(doc, entry.id, 'company', next))
+                }
               />
               <InlineRichText
                 as="span"
@@ -440,7 +328,9 @@ export function ResumePaper({
                 dataField="company-role"
                 value={entry.role}
                 revision={revision}
-                onChange={(next) => updateInternshipField(entry.id, 'role', next)}
+                onChange={(next) =>
+                  onMutateDocument((doc) => setInternshipField(doc, entry.id, 'role', next))
+                }
               />
               <InlineRichText
                 as="span"
@@ -449,92 +339,33 @@ export function ResumePaper({
                 dataField="date"
                 value={entry.date}
                 revision={revision}
-                onChange={(next) => updateInternshipField(entry.id, 'date', next)}
+                onChange={(next) =>
+                  onMutateDocument((doc) => setInternshipField(doc, entry.id, 'date', next))
+                }
               />
             </div>
 
             {entry.projects.map((project) => (
-              <section key={project.id} className="project" data-project={project.id}>
-                <div className="project-heading">
-                  <InlineRichText
-                    as="span"
-                    className="project-title"
-                    ariaLabel="子项目名称"
-                    dataField="project-title"
-                    value={project.title}
-                    revision={revision}
-                    onChange={(next) =>
-                      updateSubProjectField('internships', entry.id, project.id, 'title', next)
-                    }
-                  />
-                  <InlineRichText
-                    as="span"
-                    className="project-scope"
-                    ariaLabel="子项目职责"
-                    dataField="project-scope"
-                    value={project.scope}
-                    revision={revision}
-                    onChange={(next) =>
-                      updateSubProjectField('internships', entry.id, project.id, 'scope', next)
-                    }
-                  />
-                  <InlineRichText
-                    as="span"
-                    className="date"
-                    ariaLabel="子项目时间"
-                    dataField="project-date"
-                    value={project.date}
-                    revision={revision}
-                    onChange={(next) =>
-                      updateSubProjectField('internships', entry.id, project.id, 'date', next)
-                    }
-                  />
-                </div>
-                <InlineRichText
-                  as="p"
-                  className="project-background"
-                  ariaLabel="项目背景"
-                  dataField="project-background"
-                  value={project.background}
-                  revision={revision}
-                  multiline
-                  onChange={(next) =>
-                    updateSubProjectField('internships', entry.id, project.id, 'background', next)
-                  }
-                />
-                <ul>
-                  {project.bullets.map((bullet, bulletIndex) => (
-                    <InlineRichText
-                      key={bullet.id}
-                      as="li"
-                      ariaLabel={`项目要点 ${bulletIndex + 1}`}
-                      dataField="project-bullet"
-                      value={bullet.content}
-                      revision={revision}
-                      multiline
-                      onChange={(next) =>
-                        updateProjectBullet(
-                          'internships',
-                          entry.id,
-                          project.id,
-                          bullet.id,
-                          next,
-                        )
-                      }
-                    />
-                  ))}
-                </ul>
-              </section>
+              <SubProjectBlock
+                key={project.id}
+                project={project}
+                revision={revision}
+                className="project"
+                bulletAriaPrefix="项目要点"
+                onUpdateField={(field, next) =>
+                  updateSubProject('internships', entry.id, project.id, field, next)
+                }
+                onUpdateBullet={(bulletId, next) =>
+                  updateBullet('internships', entry.id, project.id, bulletId, next)
+                }
+              />
             ))}
           </div>
         ))}
       </section>
 
       {/* 5. 项目经历 */}
-      <section
-        data-section="personal"
-        className={sections.personal.items.length === 0 ? 'empty-section' : undefined}
-      >
+      <section data-section="personal">
         <InlineRichText
           as="h2"
           className="section-title"
@@ -542,11 +373,11 @@ export function ResumePaper({
           dataField="section-title"
           value={sections.personal.title}
           revision={revision}
-          onChange={(next) => updateSectionTitle('personal', next)}
+          onChange={(next) => onMutateDocument((doc) => setSectionTitle(doc, 'personal', next))}
         />
         {sections.personal.items.map((entry) => (
           <div key={entry.id} className="project-experience" data-personal={entry.id}>
-            <div className={entry.logo ? 'personal-heading' : 'personal-heading no-logo'}>
+            <div className="personal-heading no-logo">
               <InlineRichText
                 as="span"
                 className="project-title"
@@ -554,7 +385,9 @@ export function ResumePaper({
                 dataField="personal-title"
                 value={entry.title}
                 revision={revision}
-                onChange={(next) => updatePersonalField(entry.id, 'title', next)}
+                onChange={(next) =>
+                  onMutateDocument((doc) => setPersonalField(doc, entry.id, 'title', next))
+                }
               />
               <InlineRichText
                 as="span"
@@ -563,7 +396,9 @@ export function ResumePaper({
                 dataField="project-role"
                 value={entry.role}
                 revision={revision}
-                onChange={(next) => updatePersonalField(entry.id, 'role', next)}
+                onChange={(next) =>
+                  onMutateDocument((doc) => setPersonalField(doc, entry.id, 'role', next))
+                }
               />
               <InlineRichText
                 as="span"
@@ -572,80 +407,26 @@ export function ResumePaper({
                 dataField="date"
                 value={entry.date}
                 revision={revision}
-                onChange={(next) => updatePersonalField(entry.id, 'date', next)}
+                onChange={(next) =>
+                  onMutateDocument((doc) => setPersonalField(doc, entry.id, 'date', next))
+                }
               />
             </div>
 
             {entry.projects.map((project, projectIndex) => (
-              <section
+              <SubProjectBlock
                 key={project.id}
+                project={project}
+                revision={revision}
                 className={projectIndex === 0 ? 'project project-summary' : 'project'}
-                data-project={project.id}
-              >
-                <div className="project-heading">
-                  <InlineRichText
-                    as="span"
-                    className="project-title"
-                    ariaLabel="子项目名称"
-                    dataField="project-title"
-                    value={project.title}
-                    revision={revision}
-                    onChange={(next) =>
-                      updateSubProjectField('personal', entry.id, project.id, 'title', next)
-                    }
-                  />
-                  <InlineRichText
-                    as="span"
-                    className="project-scope"
-                    ariaLabel="子项目职责"
-                    dataField="project-scope"
-                    value={project.scope}
-                    revision={revision}
-                    onChange={(next) =>
-                      updateSubProjectField('personal', entry.id, project.id, 'scope', next)
-                    }
-                  />
-                  <InlineRichText
-                    as="span"
-                    className="date"
-                    ariaLabel="子项目时间"
-                    dataField="project-date"
-                    value={project.date}
-                    revision={revision}
-                    onChange={(next) =>
-                      updateSubProjectField('personal', entry.id, project.id, 'date', next)
-                    }
-                  />
-                </div>
-                <InlineRichText
-                  as="p"
-                  className="project-background"
-                  ariaLabel="项目背景"
-                  dataField="project-background"
-                  value={project.background}
-                  revision={revision}
-                  multiline
-                  onChange={(next) =>
-                    updateSubProjectField('personal', entry.id, project.id, 'background', next)
-                  }
-                />
-                <ul>
-                  {project.bullets.map((bullet, bulletIndex) => (
-                    <InlineRichText
-                      key={bullet.id}
-                      as="li"
-                      ariaLabel={`个人项目要点 ${bulletIndex + 1}`}
-                      dataField="project-bullet"
-                      value={bullet.content}
-                      revision={revision}
-                      multiline
-                      onChange={(next) =>
-                        updateProjectBullet('personal', entry.id, project.id, bullet.id, next)
-                      }
-                    />
-                  ))}
-                </ul>
-              </section>
+                bulletAriaPrefix="个人项目要点"
+                onUpdateField={(field, next) =>
+                  updateSubProject('personal', entry.id, project.id, field, next)
+                }
+                onUpdateBullet={(bulletId, next) =>
+                  updateBullet('personal', entry.id, project.id, bulletId, next)
+                }
+              />
             ))}
           </div>
         ))}

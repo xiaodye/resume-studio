@@ -7,35 +7,18 @@ import {
 
 const BLOCK_TAG_NAMES = new Set(['DIV', 'P', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE'])
 
-function isBoldWeight(weight: string): boolean {
-  if (!weight) return false
-  const normalized = weight.trim().toLowerCase()
-  if (normalized === 'bold' || normalized === 'bolder') return true
-  const numeric = Number.parseInt(normalized, 10)
-  return Number.isFinite(numeric) && numeric >= 600
-}
-
-function isNormalWeight(weight: string): boolean {
-  if (!weight) return false
-  const normalized = weight.trim().toLowerCase()
-  if (normalized === 'normal' || normalized === 'lighter') return true
-  const numeric = Number.parseInt(normalized, 10)
-  return Number.isFinite(numeric) && numeric < 600
-}
-
-function mergeTextNodes(nodes: TextInlineNode[]): TextInlineNode[] {
-  const result: TextInlineNode[] = []
-  for (const node of nodes) {
-    if (!node.text) continue
-    const bold = Boolean(node.bold)
-    const prev = result[result.length - 1]
-    if (prev && Boolean(prev.bold) === bold) {
-      prev.text += node.text
-    } else {
-      result.push(bold ? { type: 'text', text: node.text, bold: true } : { type: 'text', text: node.text })
-    }
+function appendMergedText<T extends InlineNode>(target: T[], node: TextInlineNode): void {
+  if (!node.text) return
+  const bold = Boolean(node.bold)
+  const prev = target[target.length - 1]
+  if (prev && prev.type === 'text' && Boolean(prev.bold) === bold) {
+    prev.text += node.text
+    return
   }
-  return result
+  const normalized: TextInlineNode = bold
+    ? { type: 'text', text: node.text, bold: true }
+    : { type: 'text', text: node.text }
+  target.push(normalized as T)
 }
 
 export function normalizeInlineNodes(nodes: InlineNode[]): RichTextValue {
@@ -48,37 +31,24 @@ export function normalizeInlineNodes(nodes: InlineNode[]): RichTextValue {
     }
 
     if (node.type === 'text') {
-      if (!node.text) continue
-      const bold = Boolean(node.bold)
-      const prev = normalized[normalized.length - 1]
-      if (prev && prev.type === 'text' && Boolean(prev.bold) === bold) {
-        prev.text += node.text
-      } else {
-        normalized.push(bold ? { type: 'text', text: node.text, bold: true } : { type: 'text', text: node.text })
-      }
+      appendMergedText(normalized, node)
       continue
     }
 
     if (node.type === 'link') {
       const href = node.href.trim()
-      const children = mergeTextNodes(node.children)
+      const children: TextInlineNode[] = []
+      for (const child of node.children) {
+        appendMergedText(children, child)
+      }
       if (children.length === 0) continue
       if (!SAFE_LINK_PROTOCOL_RE.test(href)) {
         for (const child of children) {
-          const prev = normalized[normalized.length - 1]
-          if (prev && prev.type === 'text' && Boolean(prev.bold) === Boolean(child.bold)) {
-            prev.text += child.text
-          } else {
-            normalized.push(child)
-          }
+          appendMergedText(normalized, child)
         }
         continue
       }
-      normalized.push({
-        type: 'link',
-        href,
-        children,
-      })
+      normalized.push({ type: 'link', href, children })
     }
   }
 
@@ -92,16 +62,6 @@ export function isRichTextEmpty(nodes: RichTextValue): boolean {
     if (node.type === 'link' && node.children.some((child) => child.text.length > 0)) return false
   }
   return true
-}
-
-export function richTextToPlainText(nodes: RichTextValue): string {
-  return nodes
-    .map((node) => {
-      if (node.type === 'break') return '\n'
-      if (node.type === 'text') return node.text
-      return node.children.map((child) => child.text).join('')
-    })
-    .join('')
 }
 
 function appendTextNode(doc: Document, parent: Node, node: TextInlineNode) {
@@ -141,8 +101,6 @@ export function renderInlineNodesToElement(element: HTMLElement, nodes: RichText
     }
   }
 
-  // If the field ends with a <br>, browsers require a trailing sentinel <br>
-  // so the trailing empty line is visibly rendered and focusable.
   if (normalized.length > 0 && normalized[normalized.length - 1]?.type === 'break') {
     const sentinel = doc.createElement('br')
     sentinel.setAttribute('data-sentinel', 'true')
@@ -150,7 +108,12 @@ export function renderInlineNodesToElement(element: HTMLElement, nodes: RichText
   }
 }
 
-function pushTextWithNewlines(target: InlineNode[], rawText: string, bold: boolean, activeHref: string | null) {
+function pushTextWithNewlines(
+  target: InlineNode[],
+  rawText: string,
+  bold: boolean,
+  activeHref: string | null,
+) {
   if (!rawText) return
   const parts = rawText.replace(/\r\n?/g, '\n').split('\n')
   parts.forEach((part, index) => {
@@ -158,7 +121,9 @@ function pushTextWithNewlines(target: InlineNode[], rawText: string, bold: boole
       target.push({ type: 'break' })
     }
     if (!part) return
-    const textNode: TextInlineNode = bold ? { type: 'text', text: part, bold: true } : { type: 'text', text: part }
+    const textNode: TextInlineNode = bold
+      ? { type: 'text', text: part, bold: true }
+      : { type: 'text', text: part }
     if (activeHref && SAFE_LINK_PROTOCOL_RE.test(activeHref)) {
       const prev = target[target.length - 1]
       if (prev && prev.type === 'link' && prev.href === activeHref) {
@@ -177,8 +142,7 @@ export function parseElementToInlineNodes(root: HTMLElement): RichTextValue {
 
   const walk = (node: Node, inheritedBold: boolean, activeHref: string | null) => {
     if (node.nodeType === Node.TEXT_NODE) {
-      const value = node.textContent ?? ''
-      pushTextWithNewlines(rawNodes, value, inheritedBold, activeHref)
+      pushTextWithNewlines(rawNodes, node.textContent ?? '', inheritedBold, activeHref)
       return
     }
 
@@ -191,7 +155,6 @@ export function parseElementToInlineNodes(root: HTMLElement): RichTextValue {
       if (el.getAttribute('data-sentinel') === 'true') {
         return
       }
-      // A solitary browser-inserted <br> inside an otherwise empty contenteditable
       if (
         el.parentNode === root &&
         root.childNodes.length === 1 &&
@@ -203,18 +166,7 @@ export function parseElementToInlineNodes(root: HTMLElement): RichTextValue {
       return
     }
 
-    let nextBold = inheritedBold
-    if (tag === 'B' || tag === 'STRONG') {
-      const inlineWeight = el.style?.fontWeight ?? ''
-      nextBold = inlineWeight ? !isNormalWeight(inlineWeight) : true
-    } else if (el.style?.fontWeight) {
-      if (isBoldWeight(el.style.fontWeight)) {
-        nextBold = true
-      } else if (isNormalWeight(el.style.fontWeight)) {
-        nextBold = false
-      }
-    }
-
+    const nextBold = tag === 'B' || tag === 'STRONG' ? true : inheritedBold
     let nextHref = activeHref
     if (tag === 'A') {
       const candidate = (el.getAttribute('href') ?? '').trim()

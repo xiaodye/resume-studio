@@ -1,9 +1,20 @@
 import { HeroUIProvider } from '@heroui/react'
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import {
+  HeadContent,
+  Outlet,
+  Scripts,
+  createRootRouteWithContext,
+} from '@tanstack/react-router'
+
+import { type WorkspaceControllerOptions } from '@/store/workspace-store'
 
 import appCss from '../styles.css?url'
 
-export const Route = createRootRoute({
+export interface AppRouterContext {
+  workspaceOptions?: WorkspaceControllerOptions
+}
+
+export const Route = createRootRouteWithContext<AppRouterContext>()({
   head: () => ({
     meta: [
       {
@@ -28,8 +39,17 @@ export const Route = createRootRoute({
       },
     ],
   }),
+  component: RootLayout,
   shellComponent: RootDocument,
 })
+
+function RootLayout() {
+  return (
+    <HeroUIProvider locale="zh-CN">
+      <Outlet />
+    </HeroUIProvider>
+  )
+}
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
@@ -38,7 +58,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <HeroUIProvider locale="zh-CN">{children}</HeroUIProvider>
+        {children}
         <Scripts />
       </body>
     </html>

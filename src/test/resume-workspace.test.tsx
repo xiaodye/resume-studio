@@ -1,21 +1,30 @@
-import { HeroUIProvider } from '@heroui/react'
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ResumeWorkspaceApp } from '@/components/ResumeWorkspaceApp'
-import { workspaceStoreSchema } from '@/domain/resume-schema'
+import { layoutSettingsSchema, workspaceStoreSchema } from '@/domain/resume-schema'
+import { getRouter } from '@/router'
 import {
   type StorageAdapter,
   WORKSPACE_STORAGE_KEY,
   createMemoryStorage,
 } from '@/store/storage'
 
-function renderApp(storage: StorageAdapter = createMemoryStorage(), debounceMs = 350) {
-  return render(
-    <HeroUIProvider locale="zh-CN">
-      <ResumeWorkspaceApp storage={storage} debounceMs={debounceMs} />
-    </HeroUIProvider>,
-  )
+async function renderFullApp(
+  storage: StorageAdapter = createMemoryStorage(),
+  debounceMs = 350,
+) {
+  const router = getRouter({
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+    context: {
+      workspaceOptions: {
+        storage,
+        debounceMs,
+      },
+    },
+  })
+  await router.load()
+  return render(<RouterProvider router={router} />)
 }
 
 function placeCaretAtEnd(element: HTMLElement) {
@@ -38,8 +47,8 @@ afterEach(() => {
 })
 
 describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
-  it('renders the full sample A4 resume with fixed section order, skills bullets, and subproject dates', () => {
-    renderApp()
+  it('mounts full TanStack Router app and renders A4 resume with fixed section order, skills bullets, and subproject dates', async () => {
+    await renderFullApp()
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     expect(paper).toBeInTheDocument()
@@ -79,8 +88,8 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     expect(personalHeading?.querySelector('.date')).not.toBeNull()
   })
 
-  it('edits fields directly without losing caret/DOM identity and keeps empty fields clickable and re-editable', () => {
-    renderApp()
+  it('edits fields directly without losing caret/DOM identity and keeps empty fields clickable and re-editable', async () => {
+    await renderFullApp()
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const nameEl = within(paper).getByLabelText('姓名')
@@ -105,8 +114,8 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     expect(nameEl.textContent).toBe('张明')
   })
 
-  it('inserts inline <br> on Enter in multiline fields without splitting blocks, and ignores Enter during IME composition', () => {
-    renderApp()
+  it('inserts inline <br> on Enter without splitting blocks, prunes sentinel on typing, handles Enter inside <b>, and ignores IME Enter', async () => {
+    await renderFullApp()
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const detailEl = within(paper).getByLabelText('教育详情')
@@ -121,7 +130,7 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     expect(detailEl.querySelectorAll('br').length).toBe(0)
     fireEvent.compositionEnd(detailEl)
 
-    // 2. Regular Enter in multiline field inserts inline <br> inside the SAME paragraph
+    // 2. Regular Enter at end of multiline field inserts <br> + sentinel, then typing prunes sentinel automatically
     placeCaretAtEnd(detailEl)
     const enterEvent = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
     act(() => {
@@ -129,22 +138,39 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     })
     expect(enterEvent.defaultPrevented).toBe(true)
 
-    // Append text on the second line
+    const selection = window.getSelection()!
+    const caretRange = selection.getRangeAt(0)
     const secondLine = document.createTextNode('荣誉奖项：校级一等奖学金')
-    const sentinel = detailEl.querySelector('br[data-sentinel="true"]')
-    if (sentinel) {
-      detailEl.insertBefore(secondLine, sentinel)
-      sentinel.remove()
-    } else {
-      detailEl.appendChild(secondLine)
-    }
+    caretRange.insertNode(secondLine)
     fireEvent.input(detailEl)
 
-    // Still a single <p> element, never split into sibling non-editable blocks
+    // Still a single <p> element, sentinel pruned cleanly, exactly one real <br>
     expect(educationEntry.querySelectorAll('p').length).toBe(initialParagraphCount)
     expect(detailEl.querySelectorAll('br').length).toBe(1)
+    expect(detailEl.querySelector('br[data-sentinel="true"]')).toBeNull()
 
-    // 3. beforeinput insertParagraph is also converted to inline <br> without splitting
+    // 3. Pressing Enter inside <b> followed by sibling text does NOT insert a stray sentinel
+    const backgroundEl = within(paper).getAllByLabelText('项目背景')[0]!
+    const boldLead = backgroundEl.querySelector('b')!
+    const insideBoldRange = document.createRange()
+    insideBoldRange.setStart(boldLead.firstChild!, boldLead.firstChild!.textContent!.length)
+    insideBoldRange.collapse(true)
+    selection.removeAllRanges()
+    selection.addRange(insideBoldRange)
+
+    const insideBoldEnter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    })
+    act(() => {
+      backgroundEl.dispatchEvent(insideBoldEnter)
+    })
+    expect(insideBoldEnter.defaultPrevented).toBe(true)
+    expect(backgroundEl.querySelector('br[data-sentinel="true"]')).toBeNull()
+    expect(backgroundEl.querySelectorAll('br').length).toBe(1)
+
+    // 4. beforeinput insertParagraph is also converted to inline <br> without splitting
     placeCaretAtEnd(detailEl)
     const beforeInputEvent = new InputEvent('beforeinput', {
       inputType: 'insertParagraph',
@@ -157,7 +183,7 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     expect(beforeInputEvent.defaultPrevented).toBe(true)
     expect(educationEntry.querySelectorAll('p').length).toBe(initialParagraphCount)
 
-    // 4. Single-line field blocks Enter completely
+    // 5. Single-line field blocks Enter completely
     const nameEl = within(paper).getByLabelText('姓名')
     nameEl.focus()
     placeCaretAtEnd(nameEl)
@@ -173,11 +199,11 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     expect(nameEl.querySelectorAll('br').length).toBe(0)
   })
 
-  it('debounces saves by 350ms, restores edited content and newlines after reload, and keeps fields editable', () => {
+  it('debounces saves by 350ms, restores edited content and newlines after reload, and keeps fields editable', async () => {
     vi.useFakeTimers()
     const storage = createMemoryStorage()
 
-    const { unmount } = renderApp(storage, 350)
+    const { unmount } = await renderFullApp(storage, 350)
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const nameEl = within(paper).getByLabelText('姓名')
@@ -214,9 +240,9 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
       { type: 'text', text: '主修计算机科学与技术' },
     ])
 
-    // Unmount and remount to simulate full page reload
+    // Unmount and remount full router app to simulate page reload
     unmount()
-    renderApp(storage, 350)
+    await renderFullApp(storage, 350)
 
     const reloadedPaper = screen.getByRole('article', { name: '可编辑简历' })
     const reloadedName = within(reloadedPaper).getByLabelText('姓名')
@@ -235,11 +261,11 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     expect(reloadedName.textContent).toBe('陆星河（已更新）')
   })
 
-  it('flushes pending edits synchronously on pagehide before debounce completes', () => {
+  it('flushes pending edits synchronously on pagehide before debounce completes', async () => {
     vi.useFakeTimers()
     const storage = createMemoryStorage()
 
-    renderApp(storage, 350)
+    await renderFullApp(storage, 350)
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const nameEl = within(paper).getByLabelText('姓名')
@@ -256,7 +282,7 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     expect(saved).toContain('离页兜底测试')
   })
 
-  it('degrades gracefully with a clear notice when storage is unavailable or exceeds quota', () => {
+  it('degrades gracefully with a clear notice when storage is unavailable or exceeds quota', async () => {
     vi.useFakeTimers()
     const failingStorage: StorageAdapter = {
       getItem: () => null,
@@ -265,7 +291,7 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
       },
     }
 
-    renderApp(failingStorage, 350)
+    await renderFullApp(failingStorage, 350)
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const nameEl = within(paper).getByLabelText('姓名')
@@ -280,15 +306,37 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/存储空间不足或不可用/)
   })
 
-  it('falls back safely to the default template when stored JSON is corrupted', () => {
+  it('falls back safely to the default template when stored JSON is corrupted and clamps layout settings accurately', async () => {
     const corruptedStorage = createMemoryStorage({
       [WORKSPACE_STORAGE_KEY]: '{"schemaVersion":1,"broken":true}',
     })
 
-    renderApp(corruptedStorage)
+    await renderFullApp(corruptedStorage)
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     expect(within(paper).getByText('林沐')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(/格式异常/)
+
+    // Verify layout settings schema falls back to defaults for null/empty/boolean instead of clamping to min
+    const parsedSettings = layoutSettingsSchema.parse({
+      fontSize: null,
+      lineHeight: '',
+      paraGap: false,
+      marginX: 99,
+      marginY: 1,
+      brandColor: 'invalid',
+      accentColor: '#123456',
+      showPhoto: false,
+    })
+    expect(parsedSettings).toEqual({
+      fontSize: 9.2,
+      lineHeight: 1.23,
+      paraGap: 1.3,
+      marginX: 16,
+      marginY: 5,
+      brandColor: '#183e59',
+      accentColor: '#123456',
+      showPhoto: false,
+    })
   })
 })
