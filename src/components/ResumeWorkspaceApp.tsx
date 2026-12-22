@@ -16,6 +16,7 @@ import { EditorSidebar } from '@/components/EditorSidebar'
 import { LinkEditModal } from '@/components/LinkEditModal'
 import { LogoPickerModal } from '@/components/LogoPickerModal'
 import { ResumePaper } from '@/components/ResumePaper'
+import { WorkspaceDataMenu } from '@/components/WorkspaceDataMenu'
 import {
   type ExperienceRef,
   buildLogoTargetOptions,
@@ -39,6 +40,7 @@ export interface ResumeWorkspaceAppProps {
   onOpenExternalUrl?: (url: string) => void
   encodeImage?: ImageEncoder
   onPrint?: () => void
+  onDownloadFile?: (filename: string, content: string) => void
 }
 
 const STATUS_PRESENTATION: Record<
@@ -75,6 +77,7 @@ export function ResumeWorkspaceApp({
   onOpenExternalUrl,
   encodeImage,
   onPrint,
+  onDownloadFile,
 }: ResumeWorkspaceAppProps) {
   const [controller] = useState(() =>
     createWorkspaceController({
@@ -127,17 +130,26 @@ export function ResumeWorkspaceApp({
     setLogoModalTarget(target)
   }
 
-  const handlePrintPdf = useCallback(() => {
+  const blurActiveElement = useCallback(() => {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur()
     }
+  }, [])
+
+  const handleWorkspaceReplaced = useCallback(() => {
+    setSelectedLogoTargetKey(null)
+    setLogoModalTarget(null)
+  }, [])
+
+  const handlePrintPdf = useCallback(() => {
+    blurActiveElement()
     controller.flush()
     if (onPrint) {
       onPrint()
     } else if (typeof window !== 'undefined' && typeof window.print === 'function') {
       window.print()
     }
-  }, [controller, onPrint])
+  }, [blurActiveElement, controller, onPrint])
 
   useEffect(() => {
     const handlePageHide = () => {
@@ -203,6 +215,13 @@ export function ResumeWorkspaceApp({
             >
               {saveStatus.message}
             </Chip>
+
+            <WorkspaceDataMenu
+              controller={controller}
+              onDownloadFile={onDownloadFile}
+              onWorkspaceReplaced={handleWorkspaceReplaced}
+              onBlurActiveElement={blurActiveElement}
+            />
 
             <Button
               size="sm"

@@ -314,12 +314,10 @@ export function createDefaultResumeDocument(): ResumeDocument {
 export function createDefaultWorkspaceData(now = new Date().toISOString()): WorkspaceStoreData {
   return workspaceStoreSchema.parse({
     schemaVersion: 1,
-    activeSlot: null,
     draft: {
       document: createDefaultResumeDocument(),
       settings: createDefaultLayoutSettings(),
       updatedAt: now,
     },
-    slots: [null, null, null],
   })
 }
