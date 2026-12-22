@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "<YOUR_PROJECT_NAME>",
+  // Set this to today's date
+  "compatibility_date": "2026-12-22",
+  "main": "@tanstack/react-start/server-entry",
+  "observability": {
+    "enabled": true,
+  },
+}
