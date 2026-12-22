@@ -6,6 +6,7 @@ import {
   createRootRouteWithContext,
 } from '@tanstack/react-router'
 
+import { type ImageEncoder } from '@/media/image-processor'
 import { type WorkspaceControllerOptions } from '@/store/workspace-store'
 
 import appCss from '../styles.css?url'
@@ -13,6 +14,7 @@ import appCss from '../styles.css?url'
 export interface AppRouterContext {
   workspaceOptions?: WorkspaceControllerOptions
   onOpenExternalUrl?: (url: string) => void
+  encodeImage?: ImageEncoder
 }
 
 export const Route = createRootRouteWithContext<AppRouterContext>()({

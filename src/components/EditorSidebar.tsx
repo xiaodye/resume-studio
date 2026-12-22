@@ -3,12 +3,19 @@ import { Bold, Link2, Plus, RotateCcw, Trash2, Undo2 } from 'lucide-react'
 import { type MouseEvent } from 'react'
 
 import {
+  LogoPanel,
+  type LogoTargetOption,
+  PortraitPhotoPanel,
+} from '@/components/sidebar/MediaPanels'
+import {
+  type ExperienceSectionKey,
   findExperienceEntry,
   findSubProject,
   getBulletsForHost,
 } from '@/domain/document-mutations'
-import { type ResumeDocument } from '@/domain/resume-schema'
+import { type LayoutSettings, type ResumeDocument } from '@/domain/resume-schema'
 import { useEditorActions } from '@/editor/EditorContext'
+import { type ImageEncoder } from '@/media/image-processor'
 import { richTextToPlainText } from '@/rich-text/inline-dom'
 import {
   type BulletUndoStatus,
@@ -25,8 +32,14 @@ export interface EditorSidebarUndoFlags {
 
 export interface EditorSidebarProps {
   document: ResumeDocument
+  settings: LayoutSettings
   selection: WorkspaceSelection
   undoFlags: EditorSidebarUndoFlags
+  logoTargets: LogoTargetOption[]
+  selectedLogoTargetKey: string | null
+  encodeImage?: ImageEncoder
+  onSelectLogoTargetKey: (key: string) => void
+  onOpenLogoPicker: (section: ExperienceSectionKey, entryId: string) => void
   controller: WorkspaceController
 }
 
@@ -98,8 +111,14 @@ function extractSingleKey(keys: 'all' | Set<React.Key>): string | null {
 
 export function EditorSidebar({
   document,
+  settings,
   selection,
   undoFlags,
+  logoTargets,
+  selectedLogoTargetKey,
+  encodeImage,
+  onSelectLogoTargetKey,
+  onOpenLogoPicker,
   controller,
 }: EditorSidebarProps) {
   const editor = useEditorActions()
@@ -364,7 +383,16 @@ export function EditorSidebar({
         </Button>
       </section>
 
-      {/* 4. 文字与子项目 */}
+      {/* 4. 公司 / 平台 Logo */}
+      <LogoPanel
+        options={logoTargets}
+        selectedTargetKey={selectedLogoTargetKey}
+        onSelectTargetKey={onSelectLogoTargetKey}
+        onOpenLogoPicker={onOpenLogoPicker}
+        onRemoveLogo={(section, entryId) => controller.setExperienceLogo(section, entryId, null)}
+      />
+
+      {/* 5. 文字与子项目 */}
       <section className="border-t border-[#d9e2e9] py-4" aria-labelledby="text-tools-heading">
         <h2 id="text-tools-heading" className="m-0 mb-2 text-[15px] font-bold text-[#192c3c]">
           文字与子项目
@@ -437,6 +465,15 @@ export function EditorSidebar({
           快捷键：⌘ / Ctrl + B 切换加粗；按住 ⌘ / Ctrl + 点击可打开纸面超链接。
         </p>
       </section>
+
+      {/* 6. 照片 */}
+      <PortraitPhotoPanel
+        photoDataUrl={document.header.photoDataUrl}
+        settings={settings}
+        encodeImage={encodeImage}
+        onSetPhoto={controller.setPortraitPhoto}
+        onSetShowPhoto={controller.setShowPhoto}
+      />
     </aside>
   )
 }

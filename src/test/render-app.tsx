@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router'
 import { render } from '@testing-library/react'
 
+import { type ImageEncoder } from '@/media/image-processor'
 import { type AppRouterContext, RootLayout } from '@/routes/__root'
 import { Route as IndexRoute } from '@/routes/index'
 import { type StorageAdapter, createMemoryStorage } from '@/store/storage'
@@ -15,6 +16,7 @@ export interface RenderAppOptions {
   storage?: StorageAdapter
   debounceMs?: number
   onOpenExternalUrl?: (url: string) => void
+  encodeImage?: ImageEncoder
 }
 
 export async function renderFullApp(options?: RenderAppOptions) {
@@ -38,6 +40,7 @@ export async function renderFullApp(options?: RenderAppOptions) {
         debounceMs: options?.debounceMs ?? 350,
       },
       onOpenExternalUrl: options?.onOpenExternalUrl,
+      encodeImage: options?.encodeImage,
     },
   })
   await router.load()

@@ -115,6 +115,43 @@
   margin: 0;
 }
 
+.resume-paper .portrait {
+  width: 52pt;
+  height: 75.6pt;
+  object-fit: cover;
+  display: block;
+}
+
+.resume-paper.hide-photo .portrait-area {
+  display: none;
+}
+
+.resume-paper .portrait-placeholder {
+  width: 52pt;
+  height: 75.6pt;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4pt;
+  color: #718390;
+  border: 1px dashed #bdcdd8;
+  background-color: #f5f8fa;
+  font-size: 10pt;
+}
+
+.resume-paper .portrait-placeholder small {
+  font-size: 8pt;
+}
+
+.resume-paper .portrait-area.empty .portrait {
+  display: none;
+}
+
+.resume-paper .portrait-area:not(.empty) .portrait-placeholder {
+  display: none;
+}
+
 /* Sections */
 .resume-paper .section-title {
   font-size: 11.6pt;
@@ -258,6 +295,32 @@
   grid-template-columns: minmax(52pt, auto) minmax(0, 1fr) auto;
 }
 
+.resume-paper .logo-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 22pt;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.resume-paper .logo-slot:hover,
+.resume-paper .logo-slot:focus-visible {
+  outline: 2px solid #6ea6c6;
+  background-color: #deedf5;
+}
+
+.resume-paper .logo-slot img {
+  max-width: 100%;
+  display: block;
+}
+
+.resume-paper .company-logo {
+  width: 45pt;
+  height: 20pt;
+  object-fit: contain;
+}
+
 .resume-paper .company-name {
   min-width: 0;
   font-size: 11.3pt;
@@ -332,6 +395,19 @@
   break-after: avoid;
 }
 
+.resume-paper .personal-heading .logo-slot {
+  flex: 0 0 18pt;
+  width: 18pt;
+  min-height: 18pt;
+  align-self: center;
+}
+
+.resume-paper .personal-heading img {
+  width: 18pt;
+  height: 18pt;
+  object-fit: contain;
+}
+
 .resume-paper .personal-heading .project-title {
   font-size: 10.7pt;
   color: var(--brand);
@@ -378,4 +454,16 @@
 
 .resume-paper a:hover {
   text-decoration-color: var(--brand);
+}
+
+@media print {
+  .resume-paper .logo-slot {
+    outline: none !important;
+    background: none !important;
+    cursor: default;
+  }
+
+  .resume-paper .portrait-area.empty {
+    display: none !important;
+  }
 }

@@ -2,6 +2,7 @@ import {
   type BulletItem,
   type EducationEntry,
   type InternshipEntry,
+  type LogoAsset,
   type PersonalProjectEntry,
   type ResumeDocument,
   type RichTextValue,
@@ -428,5 +429,55 @@ export function removeBullet(
       bullets: nextItems,
     })),
     removed: { bullet: removed.entry, index: removed.index },
+  }
+}
+
+// --- Logo & portrait photo mutations ---
+
+export function setExperienceLogo(
+  doc: ResumeDocument,
+  sectionKey: ExperienceSectionKey,
+  entryId: string,
+  logo: LogoAsset,
+): ResumeDocument {
+  if (sectionKey === 'internships') {
+    return {
+      ...doc,
+      sections: {
+        ...doc.sections,
+        internships: {
+          ...doc.sections.internships,
+          items: doc.sections.internships.items.map((item) =>
+            item.id === entryId ? { ...item, logo } : item,
+          ),
+        },
+      },
+    }
+  }
+
+  return {
+    ...doc,
+    sections: {
+      ...doc.sections,
+      personal: {
+        ...doc.sections.personal,
+        items: doc.sections.personal.items.map((item) =>
+          item.id === entryId ? { ...item, logo } : item,
+        ),
+      },
+    },
+  }
+}
+
+export function setPortraitPhoto(
+  doc: ResumeDocument,
+  photoDataUrl: string | null,
+): ResumeDocument {
+  return {
+    ...doc,
+    header: {
+      ...doc.header,
+      photoDataUrl,
+    },
   }
 }
