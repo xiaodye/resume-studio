@@ -1,6 +1,8 @@
 import {
+  type ClipboardEvent,
   type FormEvent,
   type KeyboardEvent,
+  type MouseEvent,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -8,11 +10,17 @@ import {
 } from 'react'
 
 import { type RichTextValue } from '@/domain/resume-schema'
+import { useEditorContext } from '@/editor/EditorContext'
 import {
   isRichTextEmpty,
   parseElementToInlineNodes,
   renderInlineNodesToElement,
 } from '@/rich-text/inline-dom'
+import { linkifyInlineNodes, parseClipboardToInlineNodes } from '@/rich-text/paste-sanitize'
+import {
+  insertPastedNodesAtSelection,
+  toggleBoldInField,
+} from '@/rich-text/selection-ops'
 
 export type InlineRichTextTag = 'h1' | 'h2' | 'p' | 'div' | 'span' | 'li'
 
@@ -106,6 +114,7 @@ export function InlineRichText({
   ariaLabel,
   dataField,
 }: InlineRichTextProps) {
+  const editor = useEditorContext()
   const elementRef = useRef<HTMLElement | null>(null)
   const isComposingRef = useRef(false)
   const latestValueRef = useRef<RichTextValue>(value)
@@ -129,6 +138,12 @@ export function InlineRichText({
     syncEmptyAttribute(el, parsed)
     onChangeRef.current(parsed)
   }, [])
+
+  useEffect(() => {
+    const el = elementRef.current
+    if (!el || !editor) return
+    return editor.registerField(el, emitFromDom)
+  }, [editor, emitFromDom])
 
   // Only synchronize DOM from model on mount or when external revision increments.
   // Never overwrite DOM while the user is typing so caret position never jumps.
@@ -174,6 +189,25 @@ export function InlineRichText({
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    const el = elementRef.current
+    if (!el) return
+
+    // Cmd/Ctrl + B toggles bold on the current selection
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'b') {
+      event.preventDefault()
+      const selection = el.ownerDocument.getSelection()
+      if (selection && selection.rangeCount > 0) {
+        const result = toggleBoldInField(el, selection.getRangeAt(0))
+        if (result.range) {
+          editor?.rememberRange(result.range)
+        }
+        if (result.changed) {
+          emitFromDom()
+        }
+      }
+      return
+    }
+
     if (event.key !== 'Enter') return
 
     // Do not intercept Enter while Chinese/Japanese/Korean IME is composing.
@@ -185,11 +219,49 @@ export function InlineRichText({
     event.preventDefault()
     if (!multiline) return
 
+    if (insertInlineBreakAtSelection(el)) {
+      emitFromDom()
+    }
+  }
+
+  const handlePaste = (event: ClipboardEvent<HTMLElement>) => {
     const el = elementRef.current
     if (!el) return
 
-    if (insertInlineBreakAtSelection(el)) {
-      emitFromDom()
+    const html = event.clipboardData?.getData('text/html') ?? ''
+    const plain = event.clipboardData?.getData('text/plain') ?? ''
+    event.preventDefault()
+    if (!html && !plain) return
+
+    const pastedNodes = parseClipboardToInlineNodes({ html, plain })
+    if (pastedNodes.length === 0) return
+
+    const selection = el.ownerDocument.getSelection()
+    const currentRange =
+      selection && selection.rangeCount > 0 && el.contains(selection.anchorNode)
+        ? selection.getRangeAt(0)
+        : null
+
+    const nextRange = insertPastedNodesAtSelection(el, currentRange, pastedNodes, {
+      fromHtml: Boolean(html),
+    })
+    if (nextRange) {
+      editor?.rememberRange(nextRange)
+    }
+    emitFromDom()
+  }
+
+  const handleClick = (event: MouseEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement | null
+    const anchor = target?.closest?.('a') as HTMLAnchorElement | null
+    if (!anchor) return
+
+    event.preventDefault()
+    if (event.metaKey || event.ctrlKey) {
+      const href = anchor.getAttribute('href')
+      if (href) {
+        editor?.openExternalUrl(href)
+      }
     }
   }
 
@@ -198,6 +270,15 @@ export function InlineRichText({
     if (!el) return
     pruneObsoleteSentinels(el)
     const parsed = parseElementToInlineNodes(el)
+    const linkified = linkifyInlineNodes(parsed)
+
+    if (JSON.stringify(linkified) !== JSON.stringify(parsed)) {
+      renderInlineNodesToElement(el, linkified)
+      syncEmptyAttribute(el, linkified)
+      onChangeRef.current(linkified)
+      return
+    }
+
     if (isRichTextEmpty(parsed) && el.innerHTML !== '') {
       el.textContent = ''
     }
@@ -217,6 +298,8 @@ export function InlineRichText({
       className={className}
       onInput={handleInput}
       onKeyDown={handleKeyDown}
+      onPaste={handlePaste}
+      onClick={handleClick}
       onCompositionStart={handleCompositionStart}
       onCompositionEnd={handleCompositionEnd}
       onBlur={handleBlur}

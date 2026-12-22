@@ -2,8 +2,8 @@ import {
   type InlineNode,
   type RichTextValue,
   type TextInlineNode,
-  SAFE_LINK_PROTOCOL_RE,
 } from '@/domain/resume-schema'
+import { normalizeLinkUrl, styleAnchorElement } from '@/rich-text/url-utils'
 
 const BLOCK_TAG_NAMES = new Set(['DIV', 'P', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE'])
 
@@ -36,13 +36,13 @@ export function normalizeInlineNodes(nodes: InlineNode[]): RichTextValue {
     }
 
     if (node.type === 'link') {
-      const href = node.href.trim()
+      const href = normalizeLinkUrl(node.href, { allowBareDomain: false })
       const children: TextInlineNode[] = []
       for (const child of node.children) {
         appendMergedText(children, child)
       }
       if (children.length === 0) continue
-      if (!SAFE_LINK_PROTOCOL_RE.test(href)) {
+      if (!href) {
         for (const child of children) {
           appendMergedText(normalized, child)
         }
@@ -75,31 +75,38 @@ function appendTextNode(doc: Document, parent: Node, node: TextInlineNode) {
   }
 }
 
+export function renderInlineNodesToFragment(doc: Document, nodes: RichTextValue): DocumentFragment {
+  const fragment = doc.createDocumentFragment()
+  const normalized = normalizeInlineNodes(nodes)
+
+  for (const node of normalized) {
+    if (node.type === 'break') {
+      fragment.appendChild(doc.createElement('br'))
+      continue
+    }
+    if (node.type === 'text') {
+      appendTextNode(doc, fragment, node)
+      continue
+    }
+    if (node.type === 'link') {
+      const anchor = doc.createElement('a')
+      styleAnchorElement(anchor, node.href)
+      for (const child of node.children) {
+        appendTextNode(doc, anchor, child)
+      }
+      fragment.appendChild(anchor)
+    }
+  }
+
+  return fragment
+}
+
 export function renderInlineNodesToElement(element: HTMLElement, nodes: RichTextValue): void {
   const doc = element.ownerDocument
   element.textContent = ''
 
   const normalized = normalizeInlineNodes(nodes)
-  for (const node of normalized) {
-    if (node.type === 'break') {
-      element.appendChild(doc.createElement('br'))
-      continue
-    }
-    if (node.type === 'text') {
-      appendTextNode(doc, element, node)
-      continue
-    }
-    if (node.type === 'link') {
-      const anchor = doc.createElement('a')
-      anchor.href = node.href
-      anchor.rel = 'noopener noreferrer'
-      anchor.target = '_blank'
-      for (const child of node.children) {
-        appendTextNode(doc, anchor, child)
-      }
-      element.appendChild(anchor)
-    }
-  }
+  element.appendChild(renderInlineNodesToFragment(doc, normalized))
 
   if (normalized.length > 0 && normalized[normalized.length - 1]?.type === 'break') {
     const sentinel = doc.createElement('br')
@@ -124,7 +131,7 @@ function pushTextWithNewlines(
     const textNode: TextInlineNode = bold
       ? { type: 'text', text: part, bold: true }
       : { type: 'text', text: part }
-    if (activeHref && SAFE_LINK_PROTOCOL_RE.test(activeHref)) {
+    if (activeHref && normalizeLinkUrl(activeHref, { allowBareDomain: false })) {
       const prev = target[target.length - 1]
       if (prev && prev.type === 'link' && prev.href === activeHref) {
         prev.children.push(textNode)
@@ -169,8 +176,8 @@ export function parseElementToInlineNodes(root: HTMLElement): RichTextValue {
     const nextBold = tag === 'B' || tag === 'STRONG' ? true : inheritedBold
     let nextHref = activeHref
     if (tag === 'A') {
-      const candidate = (el.getAttribute('href') ?? '').trim()
-      if (SAFE_LINK_PROTOCOL_RE.test(candidate)) {
+      const candidate = normalizeLinkUrl(el.getAttribute('href'), { allowBareDomain: false })
+      if (candidate) {
         nextHref = candidate
       }
     }
