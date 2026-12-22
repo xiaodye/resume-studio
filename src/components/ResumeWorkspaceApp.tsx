@@ -12,6 +12,7 @@ import {
   type SaveStatusKind,
   createWorkspaceController,
   getActiveSnapshot,
+  getBulletUndoStatus,
 } from '@/store/workspace-store'
 
 export interface ResumeWorkspaceAppProps {
@@ -63,7 +64,18 @@ export function ResumeWorkspaceApp({
   const workspace = useSelector(controller.store, (state) => state.workspace)
   const revision = useSelector(controller.store, (state) => state.revision)
   const saveStatus = useSelector(controller.store, (state) => state.saveStatus)
+  const selection = useSelector(controller.store, (state) => state.selection)
+  const pendingFocus = useSelector(controller.store, (state) => state.pendingFocus)
   const canUndoText = useSelector(controller.store, (state) => state.textUndoStack.length > 0)
+  const canUndoEducation = useSelector(
+    controller.store,
+    (state) => state.educationUndoStack.length > 0,
+  )
+  const canUndoExperience = useSelector(
+    controller.store,
+    (state) => state.experienceUndoStack.length > 0,
+  )
+  const bulletUndoStatus = useSelector(controller.store, getBulletUndoStatus)
 
   useEffect(() => {
     const handlePageHide = () => {
@@ -116,7 +128,30 @@ export function ResumeWorkspaceApp({
         </header>
 
         <div className="grid min-h-[calc(100vh-72px)] grid-cols-1 lg:grid-cols-[286px_minmax(0,1fr)]">
-          <EditorSidebar canUndoText={canUndoText} onUndoText={controller.undoText} />
+          <EditorSidebar
+            document={activeSnapshot.document}
+            selection={selection}
+            canUndoText={canUndoText}
+            canUndoEducation={canUndoEducation}
+            canUndoExperience={canUndoExperience}
+            bulletUndoStatus={bulletUndoStatus}
+            onUndoText={controller.undoText}
+            onSelectEducation={controller.selectEducation}
+            onAddEducation={controller.addEducationEntry}
+            onDeleteEducation={controller.deleteSelectedEducation}
+            onRestoreEducation={controller.restoreDeletedEducation}
+            onSelectExperience={controller.selectExperience}
+            onAddInternship={controller.addInternshipEntry}
+            onDeleteInternship={controller.deleteSelectedInternship}
+            onAddPersonal={controller.addPersonalEntry}
+            onDeletePersonal={controller.deleteSelectedPersonal}
+            onAddSubProject={controller.addSubProject}
+            onDeleteSubProject={controller.deleteSelectedSubProject}
+            onRestoreExperience={controller.restoreDeletedExperience}
+            onAddBullet={controller.addBullet}
+            onDeleteBullet={controller.deleteSelectedBullet}
+            onRestoreBullet={controller.restoreDeletedBullet}
+          />
 
           <main className="min-w-0 px-5 py-6">
             <div className="mx-auto flex w-full justify-center overflow-x-auto pb-8">
@@ -124,7 +159,15 @@ export function ResumeWorkspaceApp({
                 document={activeSnapshot.document}
                 settings={activeSnapshot.settings}
                 revision={revision}
+                selection={selection}
+                pendingFocus={pendingFocus}
                 onMutateDocument={controller.mutateDocument}
+                onSelectEducation={controller.selectEducation}
+                onSelectExperience={controller.selectExperience}
+                onSelectProject={controller.selectProject}
+                onSelectSkillsSection={controller.selectSkillsSection}
+                onSelectBullet={controller.selectBullet}
+                onClearPendingFocus={controller.clearPendingFocus}
               />
             </div>
             <p className="mx-auto mt-2 max-w-[900px] text-center text-xs text-[#667887]">
