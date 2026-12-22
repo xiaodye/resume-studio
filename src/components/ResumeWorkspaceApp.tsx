@@ -1,54 +1,22 @@
-import {
-  type ChipProps,
-  Button,
-  Chip,
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownTrigger,
-  addToast,
-} from '@heroui/react'
+import { type ChipProps, Button, Chip } from '@heroui/react'
 import { useSelector } from '@tanstack/react-store'
 import {
   AlertTriangle,
   CheckCircle2,
-  ChevronDown,
-  Database,
-  Download,
   FileText,
   LoaderCircle,
   PanelLeftClose,
   PanelLeftOpen,
   Printer,
-  RotateCcw,
-  Upload,
 } from 'lucide-react'
-import {
-  type ChangeEvent,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 
-import {
-  type WorkspaceBackupSummary,
-  buildBackupFilename,
-  parseWorkspaceBackupJson,
-  readTextFile,
-  serializeWorkspaceBackup,
-  triggerJsonDownload,
-} from '@/backup/json-backup'
 import { CanvasToolbar } from '@/components/CanvasToolbar'
 import { EditorSidebar } from '@/components/EditorSidebar'
-import { ImportBackupModal } from '@/components/ImportBackupModal'
 import { LinkEditModal } from '@/components/LinkEditModal'
 import { LogoPickerModal } from '@/components/LogoPickerModal'
-import { ResetTemplateModal } from '@/components/ResetTemplateModal'
 import { ResumePaper } from '@/components/ResumePaper'
-import { type WorkspaceStoreData } from '@/domain/resume-schema'
+import { WorkspaceDataMenu } from '@/components/WorkspaceDataMenu'
 import {
   type ExperienceRef,
   buildLogoTargetOptions,
@@ -141,12 +109,6 @@ export function ResumeWorkspaceApp({
   )
   const [logoModalTarget, setLogoModalTarget] = useState<ExperienceRef | null>(null)
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false)
-  const [isResetModalOpen, setIsResetModalOpen] = useState(false)
-  const [pendingImport, setPendingImport] = useState<{
-    workspace: WorkspaceStoreData
-    summary: WorkspaceBackupSummary
-  } | null>(null)
-  const importInputRef = useRef<HTMLInputElement | null>(null)
 
   const { zoomMode, setZoomMode, paperMetrics, stageRef, handlePaperElementChange } =
     usePaperLayout(resumeDoc, settings)
@@ -168,95 +130,26 @@ export function ResumeWorkspaceApp({
     setLogoModalTarget(target)
   }
 
-  const handleExportJsonBackup = useCallback(() => {
+  const blurActiveElement = useCallback(() => {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur()
     }
-    controller.flush()
-    const currentWorkspace = controller.store.state.workspace
-    const filename = buildBackupFilename(getActiveSnapshot(currentWorkspace).document)
-    const content = serializeWorkspaceBackup(currentWorkspace)
-    if (onDownloadFile) {
-      onDownloadFile(filename, content)
-    } else {
-      triggerJsonDownload(filename, content)
-    }
-    addToast({
-      title: '已导出 JSON 备份',
-      description: filename,
-      color: 'success',
-    })
-  }, [controller, onDownloadFile])
-
-  const handleImportFileChange = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-
-    let rawText: string
-    try {
-      rawText = await readTextFile(file)
-    } catch {
-      addToast({
-        title: '导入 JSON 备份失败',
-        description: '无法读取所选文件，请重试。',
-        color: 'danger',
-      })
-      return
-    }
-
-    const parsed = parseWorkspaceBackupJson(rawText)
-    if (!parsed.ok) {
-      addToast({
-        title: '导入 JSON 备份失败',
-        description: parsed.error,
-        color: 'danger',
-      })
-      return
-    }
-
-    setPendingImport({ workspace: parsed.workspace, summary: parsed.summary })
   }, [])
 
-  const handleConfirmImportBackup = useCallback(() => {
-    if (!pendingImport) return
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur()
-    }
-    const { workspace: nextWorkspace, summary } = pendingImport
-    controller.importWorkspace(nextWorkspace)
-    setPendingImport(null)
-    addToast({
-      title: '已导入 JSON 备份',
-      description: `已恢复「${summary.name}」的简历内容与排版设置。`,
-      color: 'success',
-    })
-  }, [controller, pendingImport])
-
-  const handleConfirmResetTemplate = useCallback(() => {
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur()
-    }
-    controller.resetToDefaultTemplate()
-    setIsResetModalOpen(false)
-    addToast({
-      title: '已还原原始模板',
-      description: '简历内容已恢复为初始示例，当前排版设置已保留。',
-      color: 'success',
-    })
-  }, [controller])
+  const handleWorkspaceReplaced = useCallback(() => {
+    setSelectedLogoTargetKey(null)
+    setLogoModalTarget(null)
+  }, [])
 
   const handlePrintPdf = useCallback(() => {
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur()
-    }
+    blurActiveElement()
     controller.flush()
     if (onPrint) {
       onPrint()
     } else if (typeof window !== 'undefined' && typeof window.print === 'function') {
       window.print()
     }
-  }, [controller, onPrint])
+  }, [blurActiveElement, controller, onPrint])
 
   useEffect(() => {
     const handlePageHide = () => {
@@ -323,46 +216,12 @@ export function ResumeWorkspaceApp({
               {saveStatus.message}
             </Chip>
 
-            <Dropdown classNames={{ content: 'no-print' }}>
-              <DropdownTrigger>
-                <Button
-                  size="sm"
-                  variant="bordered"
-                  className="border-[#c6d2dc] bg-white font-semibold text-[#192c3c]"
-                  startContent={<Database className="size-3.5" />}
-                  endContent={<ChevronDown className="size-3.5" />}
-                >
-                  数据
-                </Button>
-              </DropdownTrigger>
-              <DropdownMenu
-                aria-label="数据管理"
-                onAction={(key) => {
-                  if (key === 'export') {
-                    handleExportJsonBackup()
-                  } else if (key === 'import') {
-                    importInputRef.current?.click()
-                  } else if (key === 'reset') {
-                    setIsResetModalOpen(true)
-                  }
-                }}
-              >
-                <DropdownItem key="export" startContent={<Download className="size-4" />}>
-                  导出 JSON 备份
-                </DropdownItem>
-                <DropdownItem key="import" startContent={<Upload className="size-4" />}>
-                  导入 JSON 备份
-                </DropdownItem>
-                <DropdownItem
-                  key="reset"
-                  color="danger"
-                  className="text-danger"
-                  startContent={<RotateCcw className="size-4" />}
-                >
-                  还原原始模板
-                </DropdownItem>
-              </DropdownMenu>
-            </Dropdown>
+            <WorkspaceDataMenu
+              controller={controller}
+              onDownloadFile={onDownloadFile}
+              onWorkspaceReplaced={handleWorkspaceReplaced}
+              onBlurActiveElement={blurActiveElement}
+            />
 
             <Button
               size="sm"
@@ -454,27 +313,6 @@ export function ResumeWorkspaceApp({
             }
           }}
           onClose={() => setLogoModalTarget(null)}
-        />
-        <input
-          ref={importInputRef}
-          type="file"
-          accept=".json,application/json"
-          aria-label="选择 JSON 备份文件"
-          className="hidden"
-          onChange={handleImportFileChange}
-        />
-
-        <ResetTemplateModal
-          isOpen={isResetModalOpen}
-          onClose={() => setIsResetModalOpen(false)}
-          onConfirm={handleConfirmResetTemplate}
-          onExportBackup={handleExportJsonBackup}
-        />
-        <ImportBackupModal
-          summary={pendingImport?.summary ?? null}
-          onClose={() => setPendingImport(null)}
-          onConfirm={handleConfirmImportBackup}
-          onExportBackup={handleExportJsonBackup}
         />
         <EditorFeedbackToast />
       </div>

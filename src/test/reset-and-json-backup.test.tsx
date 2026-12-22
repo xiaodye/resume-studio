@@ -85,12 +85,29 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     expect(paper.style.getPropertyValue('--body-size')).toBe('11.2pt')
     expect(paper.style.getPropertyValue('--brand')).toBe('#1f4e79')
 
-    // Populate text undo stack and education undo stack
+    // Populate all four undo stacks (text, education, experience, bullet) and change Logo target selection
     setEditableText(within(paper).getByLabelText('姓名'), '改过一次的姓名')
-    const deleteEduBtn = screen.getByRole('button', { name: '删除教育经历' })
-    await user.click(deleteEduBtn)
+    await user.click(screen.getByRole('button', { name: '删除教育经历' }))
+
+    const firstBullet = paper.querySelector('ul > li[contenteditable="true"]') as HTMLElement
+    fireEvent.focus(firstBullet)
+    fireEvent.click(firstBullet)
+    await user.click(screen.getByRole('button', { name: '删除当前要点' }))
+
+    await user.click(screen.getByRole('button', { name: '删除项目经历' }))
+
     expect(screen.getByRole('button', { name: '撤销删除教育经历' })).toBeEnabled()
     expect(screen.getByRole('button', { name: '撤销文字' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '撤销最近一次删除' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '撤销删除要点' })).toBeEnabled()
+
+    // Pick a non-first Logo target in the sidebar
+    const logoTargetTrigger = screen.getByRole('button', { name: /选择 Logo 所在公司或平台/ })
+    await user.click(logoTargetTrigger)
+    const logoOptions = await screen.findAllByRole('option')
+    const secondLogoOption = logoOptions[logoOptions.length - 1]!
+    const firstLogoOptionText = logoOptions[0]!.textContent ?? ''
+    await user.click(secondLogoOption)
 
     // Switch zoom mode to 125% (view state should remain untouched)
     const zoomTrigger = screen.getByRole('button', { name: /预览缩放/ })
@@ -102,7 +119,7 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     await user.click(screen.getByRole('button', { name: '数据' }))
     await user.click(screen.getByRole('menuitem', { name: '还原原始模板' }))
 
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('dialog', { name: '还原原始模板' })
     expect(within(dialog).getByText(/建议先导出 JSON 备份/)).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: /导出 JSON 备份/ })).toBeInTheDocument()
 
@@ -114,7 +131,7 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     await user.click(screen.getByRole('button', { name: '数据' }))
     await user.click(screen.getByRole('menuitem', { name: '还原原始模板' }))
 
-    const confirmDialog = await screen.findByRole('dialog')
+    const confirmDialog = await screen.findByRole('dialog', { name: '还原原始模板' })
     await user.click(within(confirmDialog).getByRole('button', { name: '确认还原' }))
 
     // Content restored to default template (including clearing custom photo & custom logo)
@@ -126,9 +143,14 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     expect(paper.style.getPropertyValue('--brand')).toBe('#1f4e79')
     expect(paper.style.transform).toBe('scale(1.25)')
 
-    // Undo stacks cleared
+    // All four undo stacks cleared & sidebar Logo target selection reset to first entry
     expect(screen.getByRole('button', { name: '撤销删除教育经历' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '撤销文字' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '撤销最近一次删除' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '撤销删除要点' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: /选择 Logo 所在公司或平台/ }).textContent,
+    ).toContain(firstLogoOptionText.trim())
 
     // Persisted immediately to storage (without waiting for 5000ms debounce)
     const persisted = JSON.parse(storage.getItem(WORKSPACE_STORAGE_KEY)!) as ReturnType<
@@ -187,7 +209,7 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     setEditableText(nameEl, '   ')
     await user.click(screen.getByRole('button', { name: '数据' }))
     await user.click(screen.getByRole('menuitem', { name: '还原原始模板' }))
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('dialog', { name: '还原原始模板' })
     await user.click(within(dialog).getByRole('button', { name: /先导出 JSON 备份/ }))
 
     expect(downloads).toHaveLength(2)
@@ -244,7 +266,7 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     const backupFile = new File([backupContent], 'backup.json', { type: 'application/json' })
     await user.upload(fileInput, backupFile)
 
-    const cancelDialog = await screen.findByRole('dialog')
+    const cancelDialog = await screen.findByRole('dialog', { name: '导入 JSON 备份' })
     expect(within(cancelDialog).getByText(/备份恢复测试/)).toBeInTheDocument()
     expect(within(cancelDialog).getByText(/2026/)).toBeInTheDocument()
     expect(within(cancelDialog).getByText(/建议先导出/)).toBeInTheDocument()
@@ -258,7 +280,7 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
 
     // 4. Upload the exact same file again (input value was reset) -> confirm restores everything
     await user.upload(fileInput, backupFile)
-    const confirmDialog = await screen.findByRole('dialog')
+    const confirmDialog = await screen.findByRole('dialog', { name: '导入 JSON 备份' })
     await user.click(within(confirmDialog).getByRole('button', { name: '确认导入' }))
 
     expect(within(paper).getByLabelText('姓名').textContent).toBe('备份恢复测试')

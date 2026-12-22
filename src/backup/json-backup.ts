@@ -27,6 +27,16 @@ function pad2(value: number): string {
   return String(value).padStart(2, '0')
 }
 
+function extractLocalDateParts(date: Date) {
+  return {
+    year: date.getFullYear(),
+    month: pad2(date.getMonth() + 1),
+    day: pad2(date.getDate()),
+    hours: pad2(date.getHours()),
+    minutes: pad2(date.getMinutes()),
+  }
+}
+
 export function sanitizeBackupName(rawName: string): string {
   const sanitized = rawName
     .trim()
@@ -36,11 +46,7 @@ export function sanitizeBackupName(rawName: string): string {
 }
 
 export function formatBackupTimestamp(date: Date): string {
-  const year = date.getFullYear()
-  const month = pad2(date.getMonth() + 1)
-  const day = pad2(date.getDate())
-  const hours = pad2(date.getHours())
-  const minutes = pad2(date.getMinutes())
+  const { year, month, day, hours, minutes } = extractLocalDateParts(date)
   return `${year}${month}${day}-${hours}${minutes}`
 }
 
@@ -49,11 +55,7 @@ export function formatBackupUpdatedAt(isoString: string): string {
   if (!trimmed) return '未知时间'
   const parsed = new Date(trimmed)
   if (Number.isNaN(parsed.getTime())) return trimmed
-  const year = parsed.getFullYear()
-  const month = pad2(parsed.getMonth() + 1)
-  const day = pad2(parsed.getDate())
-  const hours = pad2(parsed.getHours())
-  const minutes = pad2(parsed.getMinutes())
+  const { year, month, day, hours, minutes } = extractLocalDateParts(parsed)
   return `${year}-${month}-${day} ${hours}:${minutes}`
 }
 
@@ -132,5 +134,7 @@ export function triggerJsonDownload(filename: string, content: string): void {
   document.body.appendChild(anchor)
   anchor.click()
   anchor.remove()
-  URL.revokeObjectURL(url)
+  setTimeout(() => {
+    URL.revokeObjectURL(url)
+  }, 1000)
 }

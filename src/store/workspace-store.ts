@@ -249,7 +249,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     return { focusId, nonce: focusNonce }
   }
 
-  const persistNow = () => {
+  const persistNow = (): boolean => {
     if (saveTimer !== null) {
       clearTimeout(saveTimer)
       saveTimer = null
@@ -264,6 +264,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
         ...prev,
         saveStatus: { kind: 'saved', message: '已自动保存到本机', updatedAt },
       }))
+      return true
     } catch {
       store.setState((prev) => ({
         ...prev,
@@ -272,6 +273,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
           message: '浏览器存储空间不足或不可用，更改暂未写入本机，请及时导出备份',
         },
       }))
+      return false
     }
   }
 
@@ -814,7 +816,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     }))
   }
 
-  const resetToDefaultTemplate = () => {
+  const resetToDefaultTemplate = (): boolean => {
     const currentSettings = getActiveSnapshot(store.state.workspace).settings
     const nextWorkspace: WorkspaceStoreData = {
       schemaVersion: 1,
@@ -825,12 +827,12 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
       },
     }
     resetForLoadedWorkspace(nextWorkspace)
-    persistNow()
+    return persistNow()
   }
 
-  const importWorkspace = (nextWorkspace: WorkspaceStoreData) => {
+  const importWorkspace = (nextWorkspace: WorkspaceStoreData): boolean => {
     resetForLoadedWorkspace(nextWorkspace)
-    persistNow()
+    return persistNow()
   }
 
   const flush = () => {
