@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress (01–05 done; 06–07 deferred)
 
 # 简历工坊（Resume Studio）React 重构规格说明书
 
