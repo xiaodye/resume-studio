@@ -8,12 +8,13 @@ export const Route = createFileRoute('/')({
 })
 
 function HomePage() {
-  const { workspaceOptions, onOpenExternalUrl } = Route.useRouteContext()
+  const { workspaceOptions, onOpenExternalUrl, encodeImage } = Route.useRouteContext()
   return (
     <ResumeWorkspaceApp
       storage={workspaceOptions?.storage}
       debounceMs={workspaceOptions?.debounceMs}
       onOpenExternalUrl={onOpenExternalUrl}
+      encodeImage={encodeImage}
     />
   )
 }

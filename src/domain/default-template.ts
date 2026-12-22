@@ -92,7 +92,7 @@ export function createDefaultResumeDocument(): ResumeDocument {
             company: text('腾讯'),
             role: text('内容社区 · 用户运营实习生'),
             date: text('2026.03 — 2026.08'),
-            logo: null,
+            logo: { type: 'builtin', key: 'tencent', name: '腾讯' },
             projects: [
               {
                 id: 'tencent-new-user',
@@ -175,7 +175,7 @@ export function createDefaultResumeDocument(): ResumeDocument {
             company: text('阿里巴巴'),
             role: text('国际站 · 商家运营实习生'),
             date: text('2025.08 — 2025.12'),
-            logo: null,
+            logo: { type: 'builtin', key: 'alibabadotcom', name: '阿里巴巴 Alibaba.com' },
             projects: [
               {
                 id: 'alibaba-onboarding',
@@ -268,7 +268,7 @@ export function createDefaultResumeDocument(): ResumeDocument {
             title: text('抖音「校园效率笔记」'),
             role: text('独立内容运营'),
             date: text('2025.03 — 2025.07'),
-            logo: null,
+            logo: { type: 'builtin', key: 'douyin', name: '抖音' },
             projects: [
               {
                 id: 'douyin-content',

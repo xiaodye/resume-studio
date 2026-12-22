@@ -1,5 +1,6 @@
-import { type CSSProperties, useEffect, useRef } from 'react'
+import { type CSSProperties, type KeyboardEvent, useEffect, useRef } from 'react'
 
+import { resolveLogoImage } from '@/assets/logo-catalog'
 import { InlineRichText } from '@/components/InlineRichText'
 import {
   type BulletHost,
@@ -17,12 +18,15 @@ import {
   setSkillBullet,
   setSubProjectField,
 } from '@/domain/document-mutations'
+import { type ExperienceRef } from '@/domain/logo-targets'
 import {
   type LayoutSettings,
+  type LogoAsset,
   type ResumeDocument,
   type RichTextValue,
   type SubProject,
 } from '@/domain/resume-schema'
+import { richTextToPlainText } from '@/rich-text/inline-dom'
 import { focusTargetId } from '@/store/focus-target'
 import {
   type PendingFocusRequest,
@@ -41,7 +45,45 @@ export interface ResumePaperProps {
   onSelectProject: (ref: ProjectRef) => void
   onSelectSkillsSection: () => void
   onSelectBullet: (host: BulletHost, bulletId: string) => void
+  onOpenLogoPicker: (target: ExperienceRef) => void
   onClearPendingFocus: () => void
+}
+
+function LogoSlotButton({
+  logo,
+  entryName,
+  onOpen,
+}: {
+  logo: LogoAsset
+  entryName: string
+  onOpen: () => void
+}) {
+  const resolved = resolveLogoImage(logo, entryName)
+  if (!resolved) return null
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      event.stopPropagation()
+      onOpen()
+    }
+  }
+
+  return (
+    <span
+      className="logo-slot"
+      role="button"
+      tabIndex={0}
+      aria-label={`替换${entryName || resolved.alt}的 Logo`}
+      onClick={(event) => {
+        event.stopPropagation()
+        onOpen()
+      }}
+      onKeyDown={handleKeyDown}
+    >
+      <img className="company-logo" src={resolved.src} alt={resolved.alt} />
+    </span>
+  )
 }
 
 interface SubProjectBlockProps {
@@ -238,6 +280,7 @@ export function ResumePaper({
   onSelectProject,
   onSelectSkillsSection,
   onSelectBullet,
+  onOpenLogoPicker,
   onClearPendingFocus,
 }: ResumePaperProps) {
   const paperRef = useRef<HTMLElement | null>(null)
@@ -270,11 +313,13 @@ export function ResumePaper({
       ? selection.bullet.bulletId
       : null
 
+  const paperClassName = settings.showPhoto ? 'resume-paper' : 'resume-paper hide-photo'
+
   return (
     <article
       ref={paperRef}
       id="resume"
-      className="resume-paper"
+      className={paperClassName}
       style={toPaperCssVars(settings)}
       aria-label="可编辑简历"
     >
@@ -313,6 +358,16 @@ export function ResumePaper({
                 onChange={(next) => onMutateDocument((doc) => setContactLine(doc, line.id, next))}
               />
             ))}
+          </div>
+        </div>
+
+        <div className={header.photoDataUrl ? 'portrait-area' : 'portrait-area empty'}>
+          {header.photoDataUrl ? (
+            <img className="portrait" src={header.photoDataUrl} alt="个人照片" />
+          ) : null}
+          <div className="portrait-placeholder">
+            <span>照片位置</span>
+            <small>可上传或隐藏</small>
           </div>
         </div>
       </header>
@@ -457,65 +512,74 @@ export function ResumePaper({
           revision={revision}
           onChange={(next) => onMutateDocument((doc) => setSectionTitle(doc, 'internships', next))}
         />
-        {sections.internships.items.map((entry) => (
-          <div key={entry.id} className="internship" data-internship={entry.id}>
-            <div
-              className="company-bar no-logo"
-              onClick={() => onSelectExperience('internships', entry.id)}
-            >
-              <InlineRichText
-                as="span"
-                className="company-name"
-                ariaLabel="公司名称"
-                dataField="company-name"
-                focusId={focusTargetId.internshipCompany(entry.id)}
-                value={entry.company}
+        {sections.internships.items.map((entry) => {
+          const hasLogo = resolveLogoImage(entry.logo) !== null
+          const companyName = richTextToPlainText(entry.company)
+          return (
+            <div key={entry.id} className="internship" data-internship={entry.id}>
+              <div
+                className={hasLogo ? 'company-bar' : 'company-bar no-logo'}
+                onClick={() => onSelectExperience('internships', entry.id)}
+              >
+                <LogoSlotButton
+                  logo={entry.logo}
+                  entryName={companyName}
+                  onOpen={() => onOpenLogoPicker({ section: 'internships', entryId: entry.id })}
+                />
+                <InlineRichText
+                  as="span"
+                  className="company-name"
+                  ariaLabel="公司名称"
+                  dataField="company-name"
+                  focusId={focusTargetId.internshipCompany(entry.id)}
+                  value={entry.company}
+                  revision={revision}
+                  onActivate={() => onSelectExperience('internships', entry.id)}
+                  onChange={(next) =>
+                    onMutateDocument((doc) => setInternshipField(doc, entry.id, 'company', next))
+                  }
+                />
+                <InlineRichText
+                  as="span"
+                  className="company-role"
+                  ariaLabel="岗位与部门"
+                  dataField="company-role"
+                  value={entry.role}
+                  revision={revision}
+                  onActivate={() => onSelectExperience('internships', entry.id)}
+                  onChange={(next) =>
+                    onMutateDocument((doc) => setInternshipField(doc, entry.id, 'role', next))
+                  }
+                />
+                <InlineRichText
+                  as="span"
+                  className="date"
+                  ariaLabel="经历时间"
+                  dataField="date"
+                  value={entry.date}
+                  revision={revision}
+                  onActivate={() => onSelectExperience('internships', entry.id)}
+                  onChange={(next) =>
+                    onMutateDocument((doc) => setInternshipField(doc, entry.id, 'date', next))
+                  }
+                />
+              </div>
+
+              <ExperienceSubProjects
+                section="internships"
+                entryId={entry.id}
+                projects={entry.projects}
                 revision={revision}
-                onActivate={() => onSelectExperience('internships', entry.id)}
-                onChange={(next) =>
-                  onMutateDocument((doc) => setInternshipField(doc, entry.id, 'company', next))
-                }
-              />
-              <InlineRichText
-                as="span"
-                className="company-role"
-                ariaLabel="岗位与部门"
-                dataField="company-role"
-                value={entry.role}
-                revision={revision}
-                onActivate={() => onSelectExperience('internships', entry.id)}
-                onChange={(next) =>
-                  onMutateDocument((doc) => setInternshipField(doc, entry.id, 'role', next))
-                }
-              />
-              <InlineRichText
-                as="span"
-                className="date"
-                ariaLabel="经历时间"
-                dataField="date"
-                value={entry.date}
-                revision={revision}
-                onActivate={() => onSelectExperience('internships', entry.id)}
-                onChange={(next) =>
-                  onMutateDocument((doc) => setInternshipField(doc, entry.id, 'date', next))
-                }
+                selection={selection}
+                bulletAriaPrefix="项目要点"
+                onSelectProject={onSelectProject}
+                onSelectBullet={onSelectBullet}
+                onUpdateField={handleUpdateSubProject}
+                onUpdateBullet={handleUpdateBullet}
               />
             </div>
-
-            <ExperienceSubProjects
-              section="internships"
-              entryId={entry.id}
-              projects={entry.projects}
-              revision={revision}
-              selection={selection}
-              bulletAriaPrefix="项目要点"
-              onSelectProject={onSelectProject}
-              onSelectBullet={onSelectBullet}
-              onUpdateField={handleUpdateSubProject}
-              onUpdateBullet={handleUpdateBullet}
-            />
-          </div>
-        ))}
+          )
+        })}
       </section>
 
       {/* 5. 项目经历 */}
@@ -532,66 +596,75 @@ export function ResumePaper({
           revision={revision}
           onChange={(next) => onMutateDocument((doc) => setSectionTitle(doc, 'personal', next))}
         />
-        {sections.personal.items.map((entry) => (
-          <div key={entry.id} className="project-experience" data-personal={entry.id}>
-            <div
-              className="personal-heading no-logo"
-              onClick={() => onSelectExperience('personal', entry.id)}
-            >
-              <InlineRichText
-                as="span"
-                className="project-title"
-                ariaLabel="项目名称"
-                dataField="personal-title"
-                focusId={focusTargetId.personalTitle(entry.id)}
-                value={entry.title}
+        {sections.personal.items.map((entry) => {
+          const hasLogo = resolveLogoImage(entry.logo) !== null
+          const projectTitle = richTextToPlainText(entry.title)
+          return (
+            <div key={entry.id} className="project-experience" data-personal={entry.id}>
+              <div
+                className={hasLogo ? 'personal-heading' : 'personal-heading no-logo'}
+                onClick={() => onSelectExperience('personal', entry.id)}
+              >
+                <LogoSlotButton
+                  logo={entry.logo}
+                  entryName={projectTitle}
+                  onOpen={() => onOpenLogoPicker({ section: 'personal', entryId: entry.id })}
+                />
+                <InlineRichText
+                  as="span"
+                  className="project-title"
+                  ariaLabel="项目名称"
+                  dataField="personal-title"
+                  focusId={focusTargetId.personalTitle(entry.id)}
+                  value={entry.title}
+                  revision={revision}
+                  onActivate={() => onSelectExperience('personal', entry.id)}
+                  onChange={(next) =>
+                    onMutateDocument((doc) => setPersonalField(doc, entry.id, 'title', next))
+                  }
+                />
+                <InlineRichText
+                  as="span"
+                  className="project-role"
+                  ariaLabel="项目职责"
+                  dataField="project-role"
+                  value={entry.role}
+                  revision={revision}
+                  onActivate={() => onSelectExperience('personal', entry.id)}
+                  onChange={(next) =>
+                    onMutateDocument((doc) => setPersonalField(doc, entry.id, 'role', next))
+                  }
+                />
+                <InlineRichText
+                  as="span"
+                  className="date"
+                  ariaLabel="项目时间"
+                  dataField="date"
+                  value={entry.date}
+                  revision={revision}
+                  onActivate={() => onSelectExperience('personal', entry.id)}
+                  onChange={(next) =>
+                    onMutateDocument((doc) => setPersonalField(doc, entry.id, 'date', next))
+                  }
+                />
+              </div>
+
+              <ExperienceSubProjects
+                section="personal"
+                entryId={entry.id}
+                projects={entry.projects}
                 revision={revision}
-                onActivate={() => onSelectExperience('personal', entry.id)}
-                onChange={(next) =>
-                  onMutateDocument((doc) => setPersonalField(doc, entry.id, 'title', next))
-                }
-              />
-              <InlineRichText
-                as="span"
-                className="project-role"
-                ariaLabel="项目职责"
-                dataField="project-role"
-                value={entry.role}
-                revision={revision}
-                onActivate={() => onSelectExperience('personal', entry.id)}
-                onChange={(next) =>
-                  onMutateDocument((doc) => setPersonalField(doc, entry.id, 'role', next))
-                }
-              />
-              <InlineRichText
-                as="span"
-                className="date"
-                ariaLabel="项目时间"
-                dataField="date"
-                value={entry.date}
-                revision={revision}
-                onActivate={() => onSelectExperience('personal', entry.id)}
-                onChange={(next) =>
-                  onMutateDocument((doc) => setPersonalField(doc, entry.id, 'date', next))
-                }
+                selection={selection}
+                bulletAriaPrefix="个人项目要点"
+                markFirstSummary
+                onSelectProject={onSelectProject}
+                onSelectBullet={onSelectBullet}
+                onUpdateField={handleUpdateSubProject}
+                onUpdateBullet={handleUpdateBullet}
               />
             </div>
-
-            <ExperienceSubProjects
-              section="personal"
-              entryId={entry.id}
-              projects={entry.projects}
-              revision={revision}
-              selection={selection}
-              bulletAriaPrefix="个人项目要点"
-              markFirstSummary
-              onSelectProject={onSelectProject}
-              onSelectBullet={onSelectBullet}
-              onUpdateField={handleUpdateSubProject}
-              onUpdateBullet={handleUpdateBullet}
-            />
-          </div>
-        ))}
+          )
+        })}
       </section>
     </article>
   )

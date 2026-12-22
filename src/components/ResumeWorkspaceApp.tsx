@@ -1,12 +1,19 @@
 import { type ChipProps, Chip } from '@heroui/react'
 import { useSelector } from '@tanstack/react-store'
 import { AlertTriangle, CheckCircle2, FileText, LoaderCircle } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 
 import { EditorSidebar } from '@/components/EditorSidebar'
 import { LinkEditModal } from '@/components/LinkEditModal'
+import { LogoPickerModal } from '@/components/LogoPickerModal'
 import { ResumePaper } from '@/components/ResumePaper'
+import {
+  type ExperienceRef,
+  buildLogoTargetOptions,
+  toExperienceKey,
+} from '@/domain/logo-targets'
 import { EditorProvider, useEditorUiState } from '@/editor/EditorContext'
+import { type ImageEncoder } from '@/media/image-processor'
 import { type StorageAdapter } from '@/store/storage'
 import {
   type SaveStatusKind,
@@ -20,6 +27,7 @@ export interface ResumeWorkspaceAppProps {
   storage?: StorageAdapter
   debounceMs?: number
   onOpenExternalUrl?: (url: string) => void
+  encodeImage?: ImageEncoder
 }
 
 const STATUS_PRESENTATION: Record<
@@ -54,6 +62,7 @@ export function ResumeWorkspaceApp({
   storage,
   debounceMs,
   onOpenExternalUrl,
+  encodeImage,
 }: ResumeWorkspaceAppProps) {
   const [controller] = useState(() =>
     createWorkspaceController({
@@ -75,6 +84,34 @@ export function ResumeWorkspaceApp({
   const canUndoExperience = useSelector(controller.store, canRestoreTopExperience)
   const bulletUndoStatus = useSelector(controller.store, getBulletUndoStatus)
 
+  const activeSnapshot = getActiveSnapshot(workspace)
+  const logoTargets = useMemo(
+    () => buildLogoTargetOptions(activeSnapshot.document),
+    [activeSnapshot.document],
+  )
+
+  const [selectedLogoTargetKey, setSelectedLogoTargetKey] = useState<string | null>(
+    () => logoTargets[0]?.compositeKey ?? null,
+  )
+  const [logoModalTarget, setLogoModalTarget] = useState<ExperienceRef | null>(null)
+
+  const effectiveLogoTargetKey =
+    logoTargets.find((opt) => opt.compositeKey === selectedLogoTargetKey)?.compositeKey ??
+    logoTargets[0]?.compositeKey ??
+    null
+
+  const activeModalLogoOption = logoModalTarget
+    ? (logoTargets.find(
+        (opt) =>
+          opt.section === logoModalTarget.section && opt.entryId === logoModalTarget.entryId,
+      ) ?? null)
+    : null
+
+  const handleOpenLogoPicker = (target: ExperienceRef) => {
+    setSelectedLogoTargetKey(toExperienceKey(target))
+    setLogoModalTarget(target)
+  }
+
   useEffect(() => {
     const handlePageHide = () => {
       controller.flush()
@@ -87,7 +124,6 @@ export function ResumeWorkspaceApp({
     }
   }, [controller])
 
-  const activeSnapshot = getActiveSnapshot(workspace)
   const statusPresentation = STATUS_PRESENTATION[saveStatus.kind]
 
   return (
@@ -128,6 +164,7 @@ export function ResumeWorkspaceApp({
         <div className="grid min-h-[calc(100vh-72px)] grid-cols-1 lg:grid-cols-[286px_minmax(0,1fr)]">
           <EditorSidebar
             document={activeSnapshot.document}
+            settings={activeSnapshot.settings}
             selection={selection}
             undoFlags={{
               canUndoText,
@@ -135,6 +172,11 @@ export function ResumeWorkspaceApp({
               canUndoExperience,
               bulletUndoStatus,
             }}
+            logoTargets={logoTargets}
+            selectedLogoTargetKey={effectiveLogoTargetKey}
+            encodeImage={encodeImage}
+            onSelectLogoTargetKey={setSelectedLogoTargetKey}
+            onOpenLogoPicker={handleOpenLogoPicker}
             controller={controller}
           />
 
@@ -152,6 +194,7 @@ export function ResumeWorkspaceApp({
                 onSelectProject={controller.selectProject}
                 onSelectSkillsSection={controller.selectSkillsSection}
                 onSelectBullet={controller.selectBullet}
+                onOpenLogoPicker={handleOpenLogoPicker}
                 onClearPendingFocus={controller.clearPendingFocus}
               />
             </div>
@@ -162,6 +205,22 @@ export function ResumeWorkspaceApp({
         </div>
 
         <LinkEditModal />
+        <LogoPickerModal
+          isOpen={activeModalLogoOption !== null}
+          targetLabel={activeModalLogoOption?.label ?? ''}
+          currentLogo={activeModalLogoOption?.logo ?? null}
+          encodeImage={encodeImage}
+          onSelectLogo={(logo) => {
+            if (activeModalLogoOption) {
+              controller.setExperienceLogo(
+                activeModalLogoOption.section,
+                activeModalLogoOption.entryId,
+                logo,
+              )
+            }
+          }}
+          onClose={() => setLogoModalTarget(null)}
+        />
         <EditorFeedbackToast />
       </div>
     </EditorProvider>

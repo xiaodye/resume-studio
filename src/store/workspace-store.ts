@@ -18,6 +18,8 @@ import {
   removeInternshipEntry,
   removePersonalEntry,
   removeSubProject,
+  setExperienceLogo as applyExperienceLogoMutation,
+  setPortraitPhoto as applyPortraitPhotoMutation,
 } from '@/domain/document-mutations'
 import {
   createNewBullet,
@@ -30,6 +32,8 @@ import {
   type BulletItem,
   type EducationEntry,
   type InternshipEntry,
+  type LayoutSettings,
+  type LogoAsset,
   type PersonalProjectEntry,
   type ResumeDocument,
   type ResumeSnapshot,
@@ -146,17 +150,12 @@ export function canRestoreTopExperience(state: WorkspaceRuntimeState): boolean {
   return findExperienceEntry(doc, top.section, top.entryId) !== null
 }
 
-function updateActiveDocument(
+function updateActiveSnapshot(
   workspace: WorkspaceStoreData,
-  updater: (doc: ResumeDocument) => ResumeDocument,
-  updatedAt: string,
+  updater: (snapshot: ResumeSnapshot) => ResumeSnapshot,
 ): WorkspaceStoreData {
   const active = getActiveSnapshot(workspace)
-  const nextSnapshot: ResumeSnapshot = {
-    ...active,
-    document: updater(active.document),
-    updatedAt,
-  }
+  const nextSnapshot = updater(active)
 
   if (workspace.activeSlot !== null) {
     const nextSlots: WorkspaceStoreData['slots'] = [
@@ -169,6 +168,30 @@ function updateActiveDocument(
   }
 
   return { ...workspace, draft: nextSnapshot }
+}
+
+function updateActiveDocument(
+  workspace: WorkspaceStoreData,
+  updater: (doc: ResumeDocument) => ResumeDocument,
+  updatedAt: string,
+): WorkspaceStoreData {
+  return updateActiveSnapshot(workspace, (active) => ({
+    ...active,
+    document: updater(active.document),
+    updatedAt,
+  }))
+}
+
+function updateActiveSettings(
+  workspace: WorkspaceStoreData,
+  updater: (settings: LayoutSettings) => LayoutSettings,
+  updatedAt: string,
+): WorkspaceStoreData {
+  return updateActiveSnapshot(workspace, (active) => ({
+    ...active,
+    settings: updater(active.settings),
+    updatedAt,
+  }))
 }
 
 function loadInitialWorkspace(
@@ -738,6 +761,52 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     return true
   }
 
+  // --- Logo & portrait photo actions ---
+
+  const setExperienceLogo = (
+    section: ExperienceSectionKey,
+    entryId: string,
+    logo: LogoAsset,
+  ) => {
+    commitDocumentState((prev, timestamp) => ({
+      ...prev,
+      workspace: updateActiveDocument(
+        prev.workspace,
+        (doc) => applyExperienceLogoMutation(doc, section, entryId, logo),
+        timestamp,
+      ),
+      saveStatus: makeSavingStatus(timestamp),
+    }))
+  }
+
+  const setPortraitPhoto = (photoDataUrl: string | null) => {
+    commitDocumentState((prev, timestamp) => ({
+      ...prev,
+      workspace: updateActiveSnapshot(prev.workspace, (active) => ({
+        ...active,
+        document: applyPortraitPhotoMutation(active.document, photoDataUrl),
+        settings: {
+          ...active.settings,
+          showPhoto: photoDataUrl !== null,
+        },
+        updatedAt: timestamp,
+      })),
+      saveStatus: makeSavingStatus(timestamp),
+    }))
+  }
+
+  const setShowPhoto = (showPhoto: boolean) => {
+    commitDocumentState((prev, timestamp) => ({
+      ...prev,
+      workspace: updateActiveSettings(
+        prev.workspace,
+        (settings) => ({ ...settings, showPhoto }),
+        timestamp,
+      ),
+      saveStatus: makeSavingStatus(timestamp),
+    }))
+  }
+
   const clearPendingFocus = () => {
     store.setState((prev) => (prev.pendingFocus ? { ...prev, pendingFocus: null } : prev))
   }
@@ -793,6 +862,9 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     addBullet,
     deleteSelectedBullet,
     restoreDeletedBullet,
+    setExperienceLogo,
+    setPortraitPhoto,
+    setShowPhoto,
     clearPendingFocus,
     resetForLoadedWorkspace,
     flush,

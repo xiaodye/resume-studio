@@ -2,6 +2,7 @@ import {
   type BulletItem,
   type EducationEntry,
   type InternshipEntry,
+  type LogoAsset,
   type PersonalProjectEntry,
   type ResumeDocument,
   type RichTextValue,
@@ -56,11 +57,11 @@ function removeById<T extends { id: string }>(
   }
 }
 
-function updateExperienceEntry(
+function mapExperienceEntry(
   doc: ResumeDocument,
   sectionKey: ExperienceSectionKey,
   entryId: string,
-  updater: (projects: SubProject[]) => SubProject[],
+  updater: <T extends InternshipEntry | PersonalProjectEntry>(entry: T) => T,
 ): ResumeDocument {
   if (sectionKey === 'internships') {
     return {
@@ -70,7 +71,7 @@ function updateExperienceEntry(
         internships: {
           ...doc.sections.internships,
           items: doc.sections.internships.items.map((entry) =>
-            entry.id === entryId ? { ...entry, projects: updater(entry.projects) } : entry,
+            entry.id === entryId ? updater(entry) : entry,
           ),
         },
       },
@@ -84,11 +85,23 @@ function updateExperienceEntry(
       personal: {
         ...doc.sections.personal,
         items: doc.sections.personal.items.map((entry) =>
-          entry.id === entryId ? { ...entry, projects: updater(entry.projects) } : entry,
+          entry.id === entryId ? updater(entry) : entry,
         ),
       },
     },
   }
+}
+
+function updateExperienceEntry(
+  doc: ResumeDocument,
+  sectionKey: ExperienceSectionKey,
+  entryId: string,
+  updater: (projects: SubProject[]) => SubProject[],
+): ResumeDocument {
+  return mapExperienceEntry(doc, sectionKey, entryId, (entry) => ({
+    ...entry,
+    projects: updater(entry.projects),
+  }))
 }
 
 function updateExperienceSubProject(
@@ -428,5 +441,32 @@ export function removeBullet(
       bullets: nextItems,
     })),
     removed: { bullet: removed.entry, index: removed.index },
+  }
+}
+
+// --- Logo & portrait photo mutations ---
+
+export function setExperienceLogo(
+  doc: ResumeDocument,
+  sectionKey: ExperienceSectionKey,
+  entryId: string,
+  logo: LogoAsset,
+): ResumeDocument {
+  return mapExperienceEntry(doc, sectionKey, entryId, (entry) => ({
+    ...entry,
+    logo,
+  }))
+}
+
+export function setPortraitPhoto(
+  doc: ResumeDocument,
+  photoDataUrl: string | null,
+): ResumeDocument {
+  return {
+    ...doc,
+    header: {
+      ...doc.header,
+      photoDataUrl,
+    },
   }
 }
