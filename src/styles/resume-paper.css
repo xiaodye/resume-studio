@@ -1,0 +1,345 @@
+/* Isolated A4 resume paper styles (unlayered so they override Tailwind Preflight) */
+.resume-paper {
+  --brand: #183e59;
+  --accent: #a8442f;
+  --body-size: 9.2pt;
+  --leading: 1.23;
+  --para-gap: 1.3pt;
+  --margin-x: 9mm;
+  --margin-y: 6mm;
+
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: 297mm;
+  padding: var(--margin-y) var(--margin-x);
+  background-color: #ffffff;
+  box-shadow: 0 5px 30px rgba(34, 63, 88, 0.11);
+  transform-origin: top left;
+  color: #202a35;
+  font-size: var(--body-size);
+  line-height: var(--leading);
+  font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+  overflow: visible;
+}
+
+.resume-paper *,
+.resume-paper *::before,
+.resume-paper *::after {
+  box-sizing: border-box;
+}
+
+.resume-paper b,
+.resume-paper strong {
+  font-weight: 700;
+}
+
+.resume-paper [contenteditable] {
+  outline: none;
+  border-radius: 2px;
+  overflow-wrap: anywhere;
+}
+
+.resume-paper [contenteditable]:hover {
+  box-shadow: 0 0 0 1px rgba(166, 198, 215, 0.47);
+  background-color: #f4f9fc;
+}
+
+.resume-paper [contenteditable]:focus {
+  box-shadow: 0 0 0 1.5px #6ea6c6;
+  background-color: #f4f9fc;
+}
+
+/* Preserve clickable hit area when an editable field is cleared */
+.resume-paper .project li[contenteditable],
+.resume-paper [data-section="skills"] li[contenteditable] {
+  min-height: 1.2em;
+}
+
+.resume-paper p[contenteditable]:empty,
+.resume-paper p[contenteditable][data-empty="true"],
+.resume-paper div[contenteditable]:empty,
+.resume-paper div[contenteditable][data-empty="true"],
+.resume-paper h1[contenteditable]:empty,
+.resume-paper h1[contenteditable][data-empty="true"],
+.resume-paper h2[contenteditable]:empty,
+.resume-paper h2[contenteditable][data-empty="true"] {
+  min-height: 1.2em;
+}
+
+.resume-paper span[contenteditable]:empty,
+.resume-paper span[contenteditable][data-empty="true"] {
+  display: inline-block;
+  min-width: 1.4em;
+  min-height: 1em;
+  vertical-align: baseline;
+}
+
+/* Header */
+.resume-paper .resume-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 20pt;
+  align-items: flex-start;
+  margin-bottom: 4pt;
+}
+
+.resume-paper .resume-header-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.resume-paper .person-name {
+  font-size: 24pt;
+  line-height: 1.12;
+  font-weight: 700;
+  margin: 0 0 5pt;
+  color: #202a35;
+}
+
+.resume-paper .resume-target {
+  font-size: 12pt;
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--brand);
+  margin: 0 0 5pt;
+}
+
+.resume-paper .contacts {
+  font-size: 10.3pt;
+  line-height: 1.36;
+  margin: 0;
+}
+
+.resume-paper .contact-line {
+  min-height: 1.36em;
+  margin: 0;
+}
+
+/* Sections */
+.resume-paper .section-title {
+  font-size: 11.6pt;
+  line-height: 1.16;
+  font-weight: 700;
+  color: var(--brand);
+  display: flex;
+  align-items: center;
+  gap: 12pt;
+  margin: 5pt 0 4pt;
+  break-after: avoid;
+}
+
+.resume-paper .section-title::after {
+  content: "";
+  height: 0.5pt;
+  background-color: #b7c9d7;
+  flex: 1;
+}
+
+/* Education */
+.resume-paper .education-entry + .education-entry {
+  margin-top: 6pt;
+}
+
+.resume-paper .education-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8pt;
+  font-size: 10.3pt;
+  margin: 0 0 3pt;
+}
+
+.resume-paper .school-line {
+  display: flex;
+  min-width: 0;
+  gap: 8pt;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.resume-paper .school-name {
+  min-width: 0;
+  font-weight: 700;
+  font-size: 10.7pt;
+}
+
+.resume-paper .school-badge {
+  min-width: 0;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 10.5pt;
+}
+
+.resume-paper .school-major {
+  min-width: 0;
+  text-align: center;
+}
+
+.resume-paper .date {
+  white-space: nowrap;
+  font-size: 9.4pt;
+  color: #536171;
+}
+
+.resume-paper .education-detail {
+  font-size: 9.1pt;
+  line-height: 1.3;
+  margin: 0;
+}
+
+/* Shared bullet list styling (skills section + project items) */
+.resume-paper [data-section="skills"] ul,
+.resume-paper .project ul {
+  margin: 0;
+  padding: 0 0 0 10pt;
+  list-style: none;
+}
+
+.resume-paper [data-section="skills"] li,
+.resume-paper .project li {
+  margin: var(--para-gap) 0;
+  font-size: var(--body-size);
+  line-height: var(--leading);
+  break-inside: avoid;
+  orphans: 2;
+  widows: 2;
+  list-style: none;
+  position: relative;
+}
+
+.resume-paper [data-section="skills"] li::before,
+.resume-paper .project li::before {
+  content: "•";
+  position: absolute;
+  left: -9pt;
+  top: 0;
+  color: var(--brand);
+  font-family: Arial, sans-serif;
+  font-size: 9pt;
+  line-height: inherit;
+}
+
+/* Company bar (adaptive company name width: stays single-line even for long company names) */
+.resume-paper .company-bar {
+  display: grid;
+  grid-template-columns: 45pt minmax(52pt, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8pt;
+  min-height: 26pt;
+  background-color: #f0f5f8;
+  padding: 3pt 6pt;
+  margin: 5pt 0 4pt;
+  border-radius: 3pt;
+  break-after: avoid;
+}
+
+.resume-paper .company-bar.no-logo {
+  grid-template-columns: minmax(52pt, auto) minmax(0, 1fr) auto;
+}
+
+.resume-paper .company-name {
+  min-width: 0;
+  font-size: 11.3pt;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.resume-paper .company-role {
+  font-size: 11.1pt;
+  color: var(--brand);
+  font-weight: 700;
+  line-height: 1.22;
+}
+
+/* Work subprojects & project bullets */
+.resume-paper .project {
+  margin: 4pt 0 5pt;
+  position: relative;
+}
+
+.resume-paper .project-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8pt;
+  margin: 0 0 2pt;
+  line-height: 1.25;
+  break-after: avoid;
+}
+
+.resume-paper .project-title {
+  font-size: 10.7pt;
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.resume-paper .project-scope {
+  font-size: 9pt;
+  color: #536171;
+  flex: 1;
+  min-width: 0;
+}
+
+.resume-paper .project-scope::before {
+  content: "|";
+  margin-right: 6pt;
+  color: #9eacb7;
+}
+
+.resume-paper .project-heading .date {
+  white-space: nowrap;
+  font-size: 9.4pt;
+  color: #536171;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.resume-paper .project-background {
+  color: #536171;
+  font-size: 9.2pt;
+  line-height: 1.25;
+  margin: 0 0 2pt;
+  break-after: avoid;
+}
+
+/* Personal project heading (unified style with work subproject heading) */
+.resume-paper .personal-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8pt;
+  margin: 4pt 0 2pt;
+  line-height: 1.25;
+  break-after: avoid;
+}
+
+.resume-paper .personal-heading .project-title {
+  font-size: 10.7pt;
+  color: var(--brand);
+  font-weight: 700;
+  flex: 0 1 auto;
+}
+
+.resume-paper .personal-heading .project-role {
+  font-size: 9pt;
+  color: #536171;
+  font-weight: 400;
+  flex: 1;
+  min-width: 0;
+}
+
+.resume-paper .personal-heading .project-role::before {
+  content: "|";
+  margin-right: 6pt;
+  color: #9eacb7;
+}
+
+.resume-paper .personal-heading .date {
+  white-space: nowrap;
+  font-size: 9.4pt;
+  color: #536171;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.resume-paper .personal-heading + .project.project-summary > .project-heading {
+  display: none;
+}
