@@ -1,7 +1,15 @@
 import { type ChipProps, Button, Chip } from '@heroui/react'
 import { useSelector } from '@tanstack/react-store'
-import { AlertTriangle, CheckCircle2, FileText, LoaderCircle, Printer } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FileText,
+  LoaderCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Printer,
+} from 'lucide-react'
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { CanvasToolbar } from '@/components/CanvasToolbar'
 import { EditorSidebar } from '@/components/EditorSidebar'
@@ -14,12 +22,7 @@ import {
   toExperienceKey,
 } from '@/domain/logo-targets'
 import { EditorProvider, useEditorUiState } from '@/editor/EditorContext'
-import {
-  type PaperLayoutMetrics,
-  type ZoomMode,
-  calculatePaperLayout,
-  formatPageRuleCss,
-} from '@/layout/paper-metrics'
+import { usePaperLayout } from '@/layout/use-paper-layout'
 import { type ImageEncoder } from '@/media/image-processor'
 import { type StorageAdapter } from '@/store/storage'
 import {
@@ -102,74 +105,10 @@ export function ResumeWorkspaceApp({
     () => logoTargets[0]?.compositeKey ?? null,
   )
   const [logoModalTarget, setLogoModalTarget] = useState<ExperienceRef | null>(null)
-  const [zoomMode, setZoomMode] = useState<ZoomMode>('fit')
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false)
 
-  const stageRef = useRef<HTMLDivElement | null>(null)
-  const paperElRef = useRef<HTMLElement | null>(null)
-
-  const [paperMetrics, setPaperMetrics] = useState<PaperLayoutMetrics>(() =>
-    calculatePaperLayout({
-      paperWidth: 0,
-      paperHeight: 0,
-      stageWidth: 0,
-      marginY: settings.marginY,
-      zoomMode: 'fit',
-    }),
-  )
-
-  const recomputePaperLayout = useCallback(() => {
-    const paperEl = paperElRef.current
-    const stageEl = stageRef.current
-    const next = calculatePaperLayout({
-      paperWidth: paperEl?.offsetWidth ?? 0,
-      paperHeight: paperEl?.scrollHeight ?? 0,
-      stageWidth: stageEl?.clientWidth ?? 0,
-      marginY: settings.marginY,
-      zoomMode,
-    })
-    setPaperMetrics((prev) =>
-      prev.scale === next.scale &&
-      prev.wrapperWidth === next.wrapperWidth &&
-      prev.wrapperHeight === next.wrapperHeight &&
-      prev.overflow === next.overflow &&
-      prev.pageCount === next.pageCount
-        ? prev
-        : next,
-    )
-  }, [settings.marginY, zoomMode])
-
-  // Sync dynamic @page rule into document.head
-  useEffect(() => {
-    const cssText = formatPageRuleCss(settings.marginX, settings.marginY)
-    let styleEl = document.getElementById('page-rule') as HTMLStyleElement | null
-    if (!styleEl) {
-      styleEl = document.createElement('style')
-      styleEl.id = 'page-rule'
-      document.head.appendChild(styleEl)
-    }
-    styleEl.textContent = cssText
-  }, [settings.marginX, settings.marginY])
-
-  // Observe paper & stage dimensions and recompute pagination + zoom
-  useEffect(() => {
-    recomputePaperLayout()
-
-    const handleResize = () => recomputePaperLayout()
-    window.addEventListener('resize', handleResize)
-
-    let observer: ResizeObserver | null = null
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(() => recomputePaperLayout())
-      if (stageRef.current) observer.observe(stageRef.current)
-      if (paperElRef.current) observer.observe(paperElRef.current)
-    }
-
-    return () => {
-      window.removeEventListener('resize', handleResize)
-      observer?.disconnect()
-    }
-  }, [recomputePaperLayout, resumeDoc, settings])
+  const { zoomMode, setZoomMode, paperMetrics, stageRef, handlePaperElementChange } =
+    usePaperLayout(resumeDoc, settings)
 
   const effectiveLogoTargetKey =
     logoTargets.find((opt) => opt.compositeKey === selectedLogoTargetKey)?.compositeKey ??
@@ -236,6 +175,24 @@ export function ResumeWorkspaceApp({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <Button
+              size="sm"
+              variant="bordered"
+              className="border-[#c6d2dc] bg-white font-semibold text-[#192c3c] lg:hidden"
+              aria-expanded={mobileToolsOpen}
+              aria-controls="editor-sidebar"
+              startContent={
+                mobileToolsOpen ? (
+                  <PanelLeftClose className="size-3.5" />
+                ) : (
+                  <PanelLeftOpen className="size-3.5" />
+                )
+              }
+              onPress={() => setMobileToolsOpen((open) => !open)}
+            >
+              {mobileToolsOpen ? '收起排版与编辑工具' : '展开排版与编辑工具'}
+            </Button>
+
             <Chip
               size="sm"
               variant="flat"
@@ -283,12 +240,10 @@ export function ResumeWorkspaceApp({
             <CanvasToolbar
               metrics={paperMetrics}
               zoomMode={zoomMode}
-              mobileToolsOpen={mobileToolsOpen}
               onZoomChange={setZoomMode}
-              onToggleMobileTools={() => setMobileToolsOpen((open) => !open)}
             />
 
-            <div ref={stageRef} id="stage" className="stage w-full overflow-x-auto pb-8">
+            <div ref={stageRef} id="stage" className="stage w-full overflow-x-auto pt-1.5 pb-8">
               <div
                 id="paperWrap"
                 className="paper-wrap relative mx-auto"
@@ -304,9 +259,7 @@ export function ResumeWorkspaceApp({
                   selection={selection}
                   pendingFocus={pendingFocus}
                   scale={paperMetrics.scale}
-                  onPaperElementChange={(el) => {
-                    paperElRef.current = el
-                  }}
+                  onPaperElementChange={handlePaperElementChange}
                   onMutateDocument={controller.mutateDocument}
                   onSelectEducation={controller.selectEducation}
                   onSelectExperience={controller.selectExperience}

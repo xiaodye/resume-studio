@@ -1,5 +1,9 @@
 export type ZoomMode = 'fit' | '1' | '1.25'
 
+export function isZoomMode(value: string | null): value is ZoomMode {
+  return value === 'fit' || value === '1' || value === '1.25'
+}
+
 export interface PaperLayoutInput {
   paperWidth: number
   paperHeight: number

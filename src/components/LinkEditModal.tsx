@@ -33,6 +33,7 @@ export function LinkEditModal() {
       }}
       placement="center"
       size="md"
+      classNames={{ backdrop: 'no-print', wrapper: 'no-print' }}
     >
       <ModalContent>
         {() => (

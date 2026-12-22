@@ -63,6 +63,7 @@ export function LogoPickerModal({
       size="2xl"
       scrollBehavior="inside"
       placement="center"
+      classNames={{ backdrop: 'no-print', wrapper: 'no-print' }}
     >
       <ModalContent>
         {() => (

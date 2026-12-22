@@ -1,7 +1,7 @@
 import { Button, Slider } from '@heroui/react'
 import { Printer } from 'lucide-react'
 
-import { type LayoutSettings } from '@/domain/resume-schema'
+import { LAYOUT_SETTING_BOUNDS, type LayoutSettings } from '@/domain/resume-schema'
 
 interface SliderControlConfig {
   key: 'fontSize' | 'lineHeight' | 'paraGap' | 'marginX' | 'marginY'
@@ -16,40 +16,40 @@ const SLIDER_CONTROLS: readonly SliderControlConfig[] = [
   {
     key: 'fontSize',
     label: '正文字号',
-    min: 8.5,
-    max: 12,
+    min: LAYOUT_SETTING_BOUNDS.fontSize.min,
+    max: LAYOUT_SETTING_BOUNDS.fontSize.max,
     step: 0.1,
     formatValue: (v) => `${v.toFixed(1)} pt`,
   },
   {
     key: 'lineHeight',
     label: '行距',
-    min: 1.15,
-    max: 1.6,
+    min: LAYOUT_SETTING_BOUNDS.lineHeight.min,
+    max: LAYOUT_SETTING_BOUNDS.lineHeight.max,
     step: 0.01,
     formatValue: (v) => v.toFixed(2),
   },
   {
     key: 'paraGap',
     label: '要点间距',
-    min: 0,
-    max: 6,
+    min: LAYOUT_SETTING_BOUNDS.paraGap.min,
+    max: LAYOUT_SETTING_BOUNDS.paraGap.max,
     step: 0.2,
     formatValue: (v) => `${v.toFixed(1)} pt`,
   },
   {
     key: 'marginX',
     label: '左右页边距',
-    min: 7,
-    max: 16,
+    min: LAYOUT_SETTING_BOUNDS.marginX.min,
+    max: LAYOUT_SETTING_BOUNDS.marginX.max,
     step: 0.5,
     formatValue: (v) => `${Number.isInteger(v) ? v : v.toFixed(1)} mm`,
   },
   {
     key: 'marginY',
     label: '上下页边距',
-    min: 5,
-    max: 16,
+    min: LAYOUT_SETTING_BOUNDS.marginY.min,
+    max: LAYOUT_SETTING_BOUNDS.marginY.max,
     step: 0.5,
     formatValue: (v) => `${Number.isInteger(v) ? v : v.toFixed(1)} mm`,
   },
@@ -105,33 +105,33 @@ export function LayoutSettingsPanel({
       </div>
 
       <div className="mt-4 space-y-2.5">
-        <label className="flex items-center justify-between text-xs text-[#192c3c]">
-          <span>标题 / 岗位主色</span>
-          <span className="flex items-center gap-2">
+        <div className="flex items-center justify-between text-xs text-[#192c3c]">
+          <label htmlFor="brand-color-input">标题 / 岗位主色</label>
+          <div className="flex items-center gap-2">
             <span className="font-mono text-[11px] text-[#547184]">{settings.brandColor}</span>
             <input
+              id="brand-color-input"
               type="color"
-              aria-label="标题 / 岗位主色"
               value={settings.brandColor}
               onChange={(event) => onUpdateSettings({ brandColor: event.target.value })}
               className="h-7 w-10 cursor-pointer rounded border border-[#c7d2dc] bg-white p-0.5"
             />
-          </span>
-        </label>
+          </div>
+        </div>
 
-        <label className="flex items-center justify-between text-xs text-[#192c3c]">
-          <span>学校标签强调色</span>
-          <span className="flex items-center gap-2">
+        <div className="flex items-center justify-between text-xs text-[#192c3c]">
+          <label htmlFor="accent-color-input">学校标签强调色</label>
+          <div className="flex items-center gap-2">
             <span className="font-mono text-[11px] text-[#547184]">{settings.accentColor}</span>
             <input
+              id="accent-color-input"
               type="color"
-              aria-label="学校标签强调色"
               value={settings.accentColor}
               onChange={(event) => onUpdateSettings({ accentColor: event.target.value })}
               className="h-7 w-10 cursor-pointer rounded border border-[#c7d2dc] bg-white p-0.5"
             />
-          </span>
-        </label>
+          </div>
+        </div>
       </div>
     </section>
   )

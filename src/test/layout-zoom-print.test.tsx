@@ -51,52 +51,78 @@ describe('Paper layout metrics and @page rule', () => {
 })
 
 describe('ResumeWorkspaceApp - Slice 05 Layout Controls, Zoom, Pagination, and Print PDF', () => {
-  it('updates paper CSS variables, live readouts, and dynamic @page rule when adjusting layout settings, and persists across reload', async () => {
+  it('updates all 5 sliders, both colors, live readouts, CSS variables, and dynamic @page rule, persists across reload, and cleans up @page on unmount', async () => {
     const { storage, unmount } = await renderFullApp({ debounceMs: 10 })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
+    const sidebar = screen.getByRole('complementary', { name: '编辑工具栏' })
 
     // Initial CSS vars and @page rule match defaults
     expect(paper.style.getPropertyValue('--body-size')).toBe('9.2pt')
+    expect(paper.style.getPropertyValue('--leading')).toBe('1.23')
+    expect(paper.style.getPropertyValue('--para-gap')).toBe('1.3pt')
     expect(paper.style.getPropertyValue('--margin-x')).toBe('9mm')
     expect(paper.style.getPropertyValue('--margin-y')).toBe('6mm')
     const pageRuleEl = document.getElementById('page-rule')
     expect(pageRuleEl).not.toBeNull()
     expect(pageRuleEl?.textContent).toContain('margin: 6mm 9mm')
 
-    // Adjust font size slider (HeroUI Slider uses input[type="range"] or role="slider")
-    const fontSizeSlider = screen.getByRole('slider', { name: /正文字号/ })
-    fireEvent.change(fontSizeSlider, { target: { value: '10.5' } })
+    // Adjust all 5 layout sliders
+    fireEvent.change(screen.getByRole('slider', { name: /正文字号/ }), {
+      target: { value: '10.5' },
+    })
+    fireEvent.change(screen.getByRole('slider', { name: /行距/ }), {
+      target: { value: '1.45' },
+    })
+    fireEvent.change(screen.getByRole('slider', { name: /要点间距/ }), {
+      target: { value: '3.6' },
+    })
+    fireEvent.change(screen.getByRole('slider', { name: /左右页边距/ }), {
+      target: { value: '12' },
+    })
+    fireEvent.change(screen.getByRole('slider', { name: /上下页边距/ }), {
+      target: { value: '10' },
+    })
 
-    const marginXSlider = screen.getByRole('slider', { name: /左右页边距/ })
-    fireEvent.change(marginXSlider, { target: { value: '12' } })
+    // Adjust both color pickers
+    fireEvent.change(screen.getByLabelText('标题 / 岗位主色'), {
+      target: { value: '#1f4e79' },
+    })
+    fireEvent.change(screen.getByLabelText('学校标签强调色'), {
+      target: { value: '#b83227' },
+    })
 
-    const marginYSlider = screen.getByRole('slider', { name: /上下页边距/ })
-    fireEvent.change(marginYSlider, { target: { value: '10' } })
-
-    // Adjust brand color & accent color pickers
-    const brandColorInput = screen.getByLabelText(/标题 \/ 岗位主色/) as HTMLInputElement
-    fireEvent.change(brandColorInput, { target: { value: '#1f4e79' } })
-
-    const accentColorInput = screen.getByLabelText(/学校标签强调色/) as HTMLInputElement
-    fireEvent.change(accentColorInput, { target: { value: '#b83227' } })
-
+    // Verify CSS variables, live readouts, and @page rule
     expect(paper.style.getPropertyValue('--body-size')).toBe('10.5pt')
+    expect(paper.style.getPropertyValue('--leading')).toBe('1.45')
+    expect(paper.style.getPropertyValue('--para-gap')).toBe('3.6pt')
     expect(paper.style.getPropertyValue('--margin-x')).toBe('12mm')
     expect(paper.style.getPropertyValue('--margin-y')).toBe('10mm')
     expect(paper.style.getPropertyValue('--brand')).toBe('#1f4e79')
     expect(paper.style.getPropertyValue('--accent')).toBe('#b83227')
     expect(document.getElementById('page-rule')?.textContent).toContain('margin: 10mm 12mm')
 
-    // Persist and verify reload restores all layout settings and @page rule
+    expect(within(sidebar).getByText('10.5 pt')).toBeInTheDocument()
+    expect(within(sidebar).getByText('1.45')).toBeInTheDocument()
+    expect(within(sidebar).getByText('3.6 pt')).toBeInTheDocument()
+    expect(within(sidebar).getByText('12 mm')).toBeInTheDocument()
+    expect(within(sidebar).getByText('10 mm')).toBeInTheDocument()
+    expect(within(sidebar).getByText('#1f4e79')).toBeInTheDocument()
+    expect(within(sidebar).getByText('#b83227')).toBeInTheDocument()
+
+    // Flush and unmount: verify @page style element is cleaned up
     act(() => {
       window.dispatchEvent(new Event('pagehide'))
     })
     unmount()
+    expect(document.getElementById('page-rule')).toBeNull()
 
+    // Reload and verify all layout settings and @page rule persist
     await renderFullApp({ storage })
     const reloadedPaper = screen.getByRole('article', { name: '可编辑简历' })
     expect(reloadedPaper.style.getPropertyValue('--body-size')).toBe('10.5pt')
+    expect(reloadedPaper.style.getPropertyValue('--leading')).toBe('1.45')
+    expect(reloadedPaper.style.getPropertyValue('--para-gap')).toBe('3.6pt')
     expect(reloadedPaper.style.getPropertyValue('--margin-x')).toBe('12mm')
     expect(reloadedPaper.style.getPropertyValue('--margin-y')).toBe('10mm')
     expect(reloadedPaper.style.getPropertyValue('--brand')).toBe('#1f4e79')
@@ -104,30 +130,47 @@ describe('ResumeWorkspaceApp - Slice 05 Layout Controls, Zoom, Pagination, and P
     expect(document.getElementById('page-rule')?.textContent).toContain('margin: 10mm 12mm')
   })
 
-  it('switches preview zoom modes, displays pagination status, and toggles narrow-screen tools panel', async () => {
+  it('switches preview zoom modes (125%, 100%, fit), syncs wrapper dimensions, displays pagination status, and toggles narrow-screen tools panel', async () => {
     const user = userEvent.setup()
     await renderFullApp()
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
+    const paperWrap = document.getElementById('paperWrap') as HTMLElement
+    expect(paperWrap).not.toBeNull()
 
-    // Pagination indicator is rendered in canvas toolbar
-    expect(screen.getByText(/A4 · 当前内容适合 1 页|内容超过一页/)).toBeInTheDocument()
+    // Initial pagination status in jsdom fallback A4 dimensions fits 1 page
+    expect(screen.getByText('A4 · 当前内容适合 1 页')).toBeInTheDocument()
 
     // Switch zoom to 125%
     await user.click(screen.getByRole('button', { name: /预览缩放/ }))
     const listbox = await screen.findByRole('listbox')
     await user.click(within(listbox).getByRole('option', { name: '125%' }))
     expect(paper.style.transform).toBe('scale(1.25)')
+    const widthAt125 = Number.parseFloat(paperWrap.style.width)
+    const heightAt125 = Number.parseFloat(paperWrap.style.height)
 
     // Switch zoom to 100%
     await user.click(screen.getByRole('button', { name: /预览缩放/ }))
     const listbox2 = await screen.findByRole('listbox')
     await user.click(within(listbox2).getByRole('option', { name: '100%' }))
     expect(paper.style.transform).toBe('scale(1)')
+    const widthAt100 = Number.parseFloat(paperWrap.style.width)
+    const heightAt100 = Number.parseFloat(paperWrap.style.height)
+    expect(widthAt125 / widthAt100).toBeCloseTo(1.25, 2)
+    expect(heightAt125 / heightAt100).toBeCloseTo(1.25, 2)
 
-    // Narrow-screen sidebar toggle button
+    // Switch back to fit
+    await user.click(screen.getByRole('button', { name: /预览缩放/ }))
+    const listbox3 = await screen.findByRole('listbox')
+    await user.click(within(listbox3).getByRole('option', { name: '适应屏幕' }))
+    expect(paper.style.transform).toBe('scale(1)')
+
+    // Narrow-screen sidebar toggle button is in the topbar and controls #editor-sidebar
     const mobileToggle = screen.getByRole('button', { name: /展开排版与编辑工具/ })
     expect(mobileToggle).toHaveAttribute('aria-expanded', 'false')
+    expect(mobileToggle).toHaveAttribute('aria-controls', 'editor-sidebar')
+    expect(document.getElementById('editor-sidebar')).not.toBeNull()
+
     await user.click(mobileToggle)
     expect(screen.getByRole('button', { name: /收起排版与编辑工具/ })).toHaveAttribute(
       'aria-expanded',

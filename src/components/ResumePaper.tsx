@@ -1,4 +1,4 @@
-import { type CSSProperties, type KeyboardEvent, useEffect, useRef } from 'react'
+import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useRef } from 'react'
 
 import { resolveLogoImage } from '@/assets/logo-catalog'
 import { InlineRichText } from '@/components/InlineRichText'
@@ -290,10 +290,13 @@ export function ResumePaper({
   const paperRef = useRef<HTMLElement | null>(null)
   const { header, sections } = document
 
-  const setPaperRef = (node: HTMLElement | null) => {
-    paperRef.current = node
-    onPaperElementChange?.(node)
-  }
+  const setPaperRef = useCallback(
+    (node: HTMLElement | null) => {
+      paperRef.current = node
+      onPaperElementChange?.(node)
+    },
+    [onPaperElementChange],
+  )
 
   useEffect(() => {
     if (!pendingFocus || !paperRef.current) return

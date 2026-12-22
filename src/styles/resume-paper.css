@@ -463,6 +463,7 @@
     margin: 0 !important;
     padding: 0 !important;
     height: auto !important;
+    min-height: 0 !important;
     overflow: visible !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
@@ -473,9 +474,15 @@
   aside,
   .canvas-toolbar,
   .edit-help,
+  dialog,
   [role="alert"],
   [role="dialog"],
-  [data-slot="backdrop"] {
+  [role="alertdialog"],
+  [role="listbox"],
+  [data-slot="backdrop"],
+  [data-slot="popover"],
+  body > div:has(> [data-slot="wrapper"] > [role="dialog"]),
+  body > div:has(> [data-slot="wrapper"] > [role="alertdialog"]) {
     display: none !important;
   }
 

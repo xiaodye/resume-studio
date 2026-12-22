@@ -136,12 +136,9 @@ export function EditorSidebar({
 
   return (
     <aside
+      id="editor-sidebar"
       aria-label="编辑工具栏"
-      className={
-        mobileToolsOpen
-          ? 'no-print block border-r border-[#d9e2e9] bg-white px-5 py-5 lg:sticky lg:top-[72px] lg:block lg:h-[calc(100vh-72px)] lg:overflow-y-auto'
-          : 'no-print hidden border-r border-[#d9e2e9] bg-white px-5 py-5 lg:sticky lg:top-[72px] lg:block lg:h-[calc(100vh-72px)] lg:overflow-y-auto'
-      }
+      className={`no-print ${mobileToolsOpen ? 'block' : 'hidden'} border-r border-[#d9e2e9] bg-white px-5 py-5 lg:sticky lg:top-[72px] lg:block lg:h-[calc(100vh-72px)] lg:overflow-y-auto`}
     >
       <p className="m-0 mb-4 text-sm leading-relaxed text-[#526575]">
         直接点击右侧 A4 纸面上的任意文字即可修改；选中文字可加粗或加链接，点击任意经历或要点可快速增删与撤销。
