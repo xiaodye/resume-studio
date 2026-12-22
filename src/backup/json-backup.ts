@@ -1,0 +1,136 @@
+import {
+  type ResumeDocument,
+  type WorkspaceStoreData,
+  workspaceStoreSchema,
+} from '@/domain/resume-schema'
+import { richTextToPlainText } from '@/rich-text/inline-dom'
+
+const ILLEGAL_FILENAME_CHARS_RE = /[\\/:*?"<>|\s]+/g
+
+export interface WorkspaceBackupSummary {
+  name: string
+  updatedAt: string
+}
+
+export type ParseWorkspaceBackupResult =
+  | {
+      ok: true
+      workspace: WorkspaceStoreData
+      summary: WorkspaceBackupSummary
+    }
+  | {
+      ok: false
+      error: string
+    }
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+export function sanitizeBackupName(rawName: string): string {
+  const sanitized = rawName
+    .trim()
+    .replace(ILLEGAL_FILENAME_CHARS_RE, '-')
+    .replace(/^-+|-+$/g, '')
+  return sanitized || '未命名'
+}
+
+export function formatBackupTimestamp(date: Date): string {
+  const year = date.getFullYear()
+  const month = pad2(date.getMonth() + 1)
+  const day = pad2(date.getDate())
+  const hours = pad2(date.getHours())
+  const minutes = pad2(date.getMinutes())
+  return `${year}${month}${day}-${hours}${minutes}`
+}
+
+export function formatBackupUpdatedAt(isoString: string): string {
+  const trimmed = isoString.trim()
+  if (!trimmed) return '未知时间'
+  const parsed = new Date(trimmed)
+  if (Number.isNaN(parsed.getTime())) return trimmed
+  const year = parsed.getFullYear()
+  const month = pad2(parsed.getMonth() + 1)
+  const day = pad2(parsed.getDate())
+  const hours = pad2(parsed.getHours())
+  const minutes = pad2(parsed.getMinutes())
+  return `${year}-${month}-${day} ${hours}:${minutes}`
+}
+
+export function buildBackupFilename(doc: ResumeDocument, date: Date = new Date()): string {
+  const safeName = sanitizeBackupName(richTextToPlainText(doc.header.name))
+  return `${safeName}-简历备份-${formatBackupTimestamp(date)}.json`
+}
+
+export function serializeWorkspaceBackup(workspace: WorkspaceStoreData): string {
+  return JSON.stringify(workspace, null, 2)
+}
+
+export function parseWorkspaceBackupJson(rawText: string): ParseWorkspaceBackupResult {
+  let parsedJson: unknown
+  try {
+    parsedJson = JSON.parse(rawText)
+  } catch {
+    return { ok: false, error: '文件不是有效的 JSON' }
+  }
+
+  if (parsedJson === null || typeof parsedJson !== 'object' || Array.isArray(parsedJson)) {
+    return { ok: false, error: '文件格式无效：根节点必须是 JSON 对象' }
+  }
+
+  if ('schemaVersion' in parsedJson && parsedJson.schemaVersion !== 1) {
+    return {
+      ok: false,
+      error: `备份版本不兼容（仅支持版本 1，当前文件版本为 ${String(parsedJson.schemaVersion)}）`,
+    }
+  }
+
+  const result = workspaceStoreSchema.safeParse(parsedJson)
+  if (!result.success) {
+    const firstIssue = result.error.issues[0]
+    const path = firstIssue?.path.map(String).join('.') ?? ''
+    if (path === 'schemaVersion') {
+      return { ok: false, error: '备份版本不兼容或缺少 schemaVersion 字段' }
+    }
+    return {
+      ok: false,
+      error: path
+        ? `缺少或非法字段：${path}`
+        : `备份数据结构无效：${firstIssue?.message ?? '格式错误'}`,
+    }
+  }
+
+  const name = richTextToPlainText(result.data.draft.document.header.name).trim() || '未命名'
+  return {
+    ok: true,
+    workspace: result.data,
+    summary: {
+      name,
+      updatedAt: result.data.draft.updatedAt,
+    },
+  }
+}
+
+export function readTextFile(file: File): Promise<string> {
+  if (typeof file.text === 'function') {
+    return file.text()
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
+    reader.onerror = () => reject(reader.error ?? new Error('读取文件失败'))
+    reader.readAsText(file, 'utf-8')
+  })
+}
+
+export function triggerJsonDownload(filename: string, content: string): void {
+  const blob = new Blob([content], { type: 'application/json;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  URL.revokeObjectURL(url)
+}

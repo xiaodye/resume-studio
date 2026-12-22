@@ -1,6 +1,6 @@
 import { createStore } from '@tanstack/store'
 
-import { createDefaultWorkspaceData } from '@/domain/default-template'
+import { createDefaultResumeDocument, createDefaultWorkspaceData } from '@/domain/default-template'
 import {
   type BulletHost,
   type ExperienceSectionKey,
@@ -123,10 +123,6 @@ function makeSavingStatus(updatedAt: string): SaveStatus {
 }
 
 function getActiveSnapshot(workspace: WorkspaceStoreData): ResumeSnapshot {
-  if (workspace.activeSlot !== null) {
-    const slotSnapshot = workspace.slots[workspace.activeSlot]
-    if (slotSnapshot) return slotSnapshot
-  }
   return workspace.draft
 }
 
@@ -155,20 +151,7 @@ function updateActiveSnapshot(
   workspace: WorkspaceStoreData,
   updater: (snapshot: ResumeSnapshot) => ResumeSnapshot,
 ): WorkspaceStoreData {
-  const active = getActiveSnapshot(workspace)
-  const nextSnapshot = updater(active)
-
-  if (workspace.activeSlot !== null) {
-    const nextSlots: WorkspaceStoreData['slots'] = [
-      workspace.slots[0],
-      workspace.slots[1],
-      workspace.slots[2],
-    ]
-    nextSlots[workspace.activeSlot] = nextSnapshot
-    return { ...workspace, slots: nextSlots }
-  }
-
-  return { ...workspace, draft: nextSnapshot }
+  return { ...workspace, draft: updater(workspace.draft) }
 }
 
 function updateActiveDocument(
@@ -831,6 +814,25 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     }))
   }
 
+  const resetToDefaultTemplate = () => {
+    const currentSettings = getActiveSnapshot(store.state.workspace).settings
+    const nextWorkspace: WorkspaceStoreData = {
+      schemaVersion: 1,
+      draft: {
+        document: createDefaultResumeDocument(),
+        settings: currentSettings,
+        updatedAt: now(),
+      },
+    }
+    resetForLoadedWorkspace(nextWorkspace)
+    persistNow()
+  }
+
+  const importWorkspace = (nextWorkspace: WorkspaceStoreData) => {
+    resetForLoadedWorkspace(nextWorkspace)
+    persistNow()
+  }
+
   const flush = () => {
     if (!hasPendingSave && saveTimer === null) return
     persistNow()
@@ -873,6 +875,8 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     updateLayoutSettings,
     clearPendingFocus,
     resetForLoadedWorkspace,
+    resetToDefaultTemplate,
+    importWorkspace,
     flush,
     dispose,
   }

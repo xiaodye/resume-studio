@@ -1,4 +1,4 @@
-import { HeroUIProvider } from '@heroui/react'
+import { HeroUIProvider, ToastProvider } from '@heroui/react'
 import {
   HeadContent,
   Outlet,
@@ -16,6 +16,7 @@ export interface AppRouterContext {
   onOpenExternalUrl?: (url: string) => void
   encodeImage?: ImageEncoder
   onPrint?: () => void
+  onDownloadFile?: (filename: string, content: string) => void
 }
 
 export const Route = createRootRouteWithContext<AppRouterContext>()({
@@ -50,6 +51,7 @@ export const Route = createRootRouteWithContext<AppRouterContext>()({
 export function RootLayout() {
   return (
     <HeroUIProvider locale="zh-CN">
+      <ToastProvider placement="top-center" regionProps={{ className: 'no-print' }} />
       <Outlet />
     </HeroUIProvider>
   )

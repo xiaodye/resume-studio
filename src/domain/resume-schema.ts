@@ -194,22 +194,9 @@ export const resumeSnapshotSchema = z.object({
   updatedAt: z.string(),
 })
 
-export const activeSlotSchema = z.union([
-  z.null(),
-  z.literal(0),
-  z.literal(1),
-  z.literal(2),
-])
-
 export const workspaceStoreSchema = z.object({
   schemaVersion: z.literal(1),
-  activeSlot: activeSlotSchema,
   draft: resumeSnapshotSchema,
-  slots: z.tuple([
-    resumeSnapshotSchema.nullable(),
-    resumeSnapshotSchema.nullable(),
-    resumeSnapshotSchema.nullable(),
-  ]),
 })
 
 export type TextInlineNode = z.infer<typeof textInlineNodeSchema>
@@ -228,5 +215,4 @@ export type PersonalProjectEntry = z.infer<typeof personalProjectEntrySchema>
 export type ResumeDocument = z.infer<typeof resumeDocumentSchema>
 export type LayoutSettings = z.infer<typeof layoutSettingsSchema>
 export type ResumeSnapshot = z.infer<typeof resumeSnapshotSchema>
-export type ActiveSlot = z.infer<typeof activeSlotSchema>
 export type WorkspaceStoreData = z.infer<typeof workspaceStoreSchema>

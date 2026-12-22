@@ -18,6 +18,7 @@ export interface RenderAppOptions {
   onOpenExternalUrl?: (url: string) => void
   encodeImage?: ImageEncoder
   onPrint?: () => void
+  onDownloadFile?: (filename: string, content: string) => void
 }
 
 export async function renderFullApp(options?: RenderAppOptions) {
@@ -43,6 +44,7 @@ export async function renderFullApp(options?: RenderAppOptions) {
       onOpenExternalUrl: options?.onOpenExternalUrl,
       encodeImage: options?.encodeImage,
       onPrint: options?.onPrint,
+      onDownloadFile: options?.onDownloadFile,
     },
   })
   await router.load()
