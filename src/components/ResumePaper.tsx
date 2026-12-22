@@ -18,6 +18,7 @@ import {
   setSkillBullet,
   setSubProjectField,
 } from '@/domain/document-mutations'
+import { type ExperienceRef } from '@/domain/logo-targets'
 import {
   type LayoutSettings,
   type LogoAsset,
@@ -44,7 +45,7 @@ export interface ResumePaperProps {
   onSelectProject: (ref: ProjectRef) => void
   onSelectSkillsSection: () => void
   onSelectBullet: (host: BulletHost, bulletId: string) => void
-  onOpenLogoPicker: (section: ExperienceSectionKey, entryId: string) => void
+  onOpenLogoPicker: (target: ExperienceRef) => void
   onClearPendingFocus: () => void
 }
 
@@ -523,7 +524,7 @@ export function ResumePaper({
                 <LogoSlotButton
                   logo={entry.logo}
                   entryName={companyName}
-                  onOpen={() => onOpenLogoPicker('internships', entry.id)}
+                  onOpen={() => onOpenLogoPicker({ section: 'internships', entryId: entry.id })}
                 />
                 <InlineRichText
                   as="span"
@@ -607,7 +608,7 @@ export function ResumePaper({
                 <LogoSlotButton
                   logo={entry.logo}
                   entryName={projectTitle}
-                  onOpen={() => onOpenLogoPicker('personal', entry.id)}
+                  onOpen={() => onOpenLogoPicker({ section: 'personal', entryId: entry.id })}
                 />
                 <InlineRichText
                   as="span"

@@ -2,17 +2,14 @@ import { Button, Select, SelectItem } from '@heroui/react'
 import { Bold, Link2, Plus, RotateCcw, Trash2, Undo2 } from 'lucide-react'
 import { type MouseEvent } from 'react'
 
+import { LogoPanel, PortraitPhotoPanel } from '@/components/sidebar/MediaPanels'
+import { extractSingleKey } from '@/components/sidebar/select-utils'
 import {
-  LogoPanel,
-  type LogoTargetOption,
-  PortraitPhotoPanel,
-} from '@/components/sidebar/MediaPanels'
-import {
-  type ExperienceSectionKey,
   findExperienceEntry,
   findSubProject,
   getBulletsForHost,
 } from '@/domain/document-mutations'
+import { type ExperienceRef, type LogoTargetOption } from '@/domain/logo-targets'
 import { type LayoutSettings, type ResumeDocument } from '@/domain/resume-schema'
 import { useEditorActions } from '@/editor/EditorContext'
 import { type ImageEncoder } from '@/media/image-processor'
@@ -39,7 +36,7 @@ export interface EditorSidebarProps {
   selectedLogoTargetKey: string | null
   encodeImage?: ImageEncoder
   onSelectLogoTargetKey: (key: string) => void
-  onOpenLogoPicker: (section: ExperienceSectionKey, entryId: string) => void
+  onOpenLogoPicker: (target: ExperienceRef) => void
   controller: WorkspaceController
 }
 
@@ -101,12 +98,6 @@ function getActiveContentSummary(
     }
   }
   return '当前内容：点击简历中的项目或技能栏'
-}
-
-function extractSingleKey(keys: 'all' | Set<React.Key>): string | null {
-  if (keys === 'all') return null
-  const first = keys.values().next().value
-  return first !== undefined ? String(first) : null
 }
 
 export function EditorSidebar({
@@ -389,7 +380,7 @@ export function EditorSidebar({
         selectedTargetKey={selectedLogoTargetKey}
         onSelectTargetKey={onSelectLogoTargetKey}
         onOpenLogoPicker={onOpenLogoPicker}
-        onRemoveLogo={(section, entryId) => controller.setExperienceLogo(section, entryId, null)}
+        onRemoveLogo={(target) => controller.setExperienceLogo(target.section, target.entryId, null)}
       />
 
       {/* 5. 文字与子项目 */}

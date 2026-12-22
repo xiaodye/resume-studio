@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { BUILTIN_LOGOS } from '@/assets/logo-catalog'
+import { computeProportionalSize } from '@/media/image-processor'
 import { renderFullApp } from '@/test/render-app'
 
 const FAKE_RESIZED_PNG =
@@ -18,7 +19,7 @@ function makeFile(name: string, type: string, sizeBytes = 1024): File {
 }
 
 describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () => {
-  it('ships all 34 built-in company/platform logos with bilingual keywords and valid image data', () => {
+  it('ships all 34 built-in company/platform logos with bilingual keywords and valid image data, and computes proportional resize bounds accurately', () => {
     expect(BUILTIN_LOGOS).toHaveLength(34)
     for (const item of BUILTIN_LOGOS) {
       expect(item.key.length).toBeGreaterThan(0)
@@ -26,6 +27,11 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
       expect(item.keywords.length).toBeGreaterThan(0)
       expect(item.dataUrl.startsWith('data:image/')).toBe(true)
     }
+
+    // Proportional scaling preserves aspect ratio and never upscales small images
+    expect(computeProportionalSize(1024, 512, 256)).toEqual({ width: 256, height: 128 })
+    expect(computeProportionalSize(900, 1440, 720)).toEqual({ width: 450, height: 720 })
+    expect(computeProportionalSize(120, 80, 256)).toEqual({ width: 120, height: 80 })
   })
 
   it('searches and replaces logos via modal (opened from paper click, keyboard, or sidebar), handles empty search, deletes logo into compact layout, and persists across reload', async () => {
@@ -63,10 +69,10 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
     expect(firstCompanyBar).not.toHaveClass('no-logo')
     expect(firstCompanyBar.querySelector<HTMLImageElement>('img.company-logo')?.alt).toBe('字节跳动')
 
-    // 4. Open modal via keyboard Enter on personal project logo slot
+    // 4. Open modal via keyboard Space on personal project logo slot
     const douyinSlot = within(paper).getByRole('button', { name: /替换.*抖音.*Logo/ })
     douyinSlot.focus()
-    fireEvent.keyDown(douyinSlot, { key: 'Enter' })
+    fireEvent.keyDown(douyinSlot, { key: ' ' })
     const keyboardDialog = await screen.findByRole('dialog')
     await user.type(within(keyboardDialog).getByLabelText(/搜索公司/), 'GitHub')
     await user.click(within(keyboardDialog).getByRole('button', { name: 'GitHub' }))
@@ -77,10 +83,14 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
       paper.querySelector<HTMLImageElement>('.personal-heading img.company-logo')?.alt,
     ).toBe('GitHub')
 
-    // 5. Select first internship in sidebar Logo Select and delete its Logo -> compact no-logo grid
+    // 5. Editing company name dynamically updates the sidebar Logo target dropdown label
+    const firstCompanyName = firstCompanyBar.querySelector<HTMLElement>('[data-field="company-name"]')!
+    firstCompanyName.textContent = '蒸汽记忆科技有限公司'
+    fireEvent.input(firstCompanyName)
+
     await user.click(screen.getByRole('button', { name: /选择 Logo 所在公司或平台/ }))
     const logoListbox = await screen.findByRole('listbox')
-    await user.click(within(logoListbox).getByRole('option', { name: /腾讯/ }))
+    await user.click(within(logoListbox).getByRole('option', { name: /蒸汽记忆科技有限公司/ }))
 
     const removeLogoBtn = screen.getByRole('button', { name: '删除 Logo' })
     expect(removeLogoBtn).toBeEnabled()
@@ -138,6 +148,15 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const img = paper.querySelector<HTMLImageElement>('.internship .company-bar img.company-logo')!
     expect(img.src).toBe(FAKE_RESIZED_PNG)
+
+    // Reopening the modal displays the current custom logo selected indicator
+    await user.click(screen.getByRole('button', { name: /选择 \/ 替换/ }))
+    const reopenedDialog = await screen.findByRole('dialog')
+    expect(within(reopenedDialog).getByText(/当前已选：自定义 Logo/)).toBeInTheDocument()
+    await user.click(within(reopenedDialog).getByRole('button', { name: '关闭' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
 
     // Persists across reload
     act(() => {

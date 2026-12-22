@@ -5,6 +5,21 @@ export const PORTRAIT_MAX_SIDE = 720
 
 export type ImageEncoder = (file: File, maxSide: number) => Promise<string>
 
+export function computeProportionalSize(
+  naturalWidth: number,
+  naturalHeight: number,
+  maxSide: number,
+): { width: number; height: number } {
+  const safeWidth = Math.max(1, naturalWidth)
+  const safeHeight = Math.max(1, naturalHeight)
+  const longestSide = Math.max(safeWidth, safeHeight)
+  const ratio = Math.min(1, maxSide / longestSide)
+  return {
+    width: Math.max(1, Math.round(safeWidth * ratio)),
+    height: Math.max(1, Math.round(safeHeight * ratio)),
+  }
+}
+
 export function validateImageFile(file: File): string | null {
   if (!ALLOWED_IMAGE_MIME_RE.test(file.type)) {
     return '请选择 JPG、PNG 或 WebP 图片'
@@ -22,18 +37,28 @@ export function encodeImageWithCanvas(file: File, maxSide: number): Promise<stri
 
     image.onload = () => {
       try {
-        const longestSide = Math.max(image.naturalWidth, image.naturalHeight, 1)
-        const ratio = Math.min(1, maxSide / longestSide)
+        const { width, height } = computeProportionalSize(
+          image.naturalWidth,
+          image.naturalHeight,
+          maxSide,
+        )
         const canvas = document.createElement('canvas')
-        canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio))
-        canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio))
+        canvas.width = width
+        canvas.height = height
         const ctx = canvas.getContext('2d')
         if (!ctx) {
           reject(new Error('图片处理失败，请换一张图片'))
           return
         }
-        ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-        resolve(canvas.toDataURL('image/png'))
+        ctx.drawImage(image, 0, 0, width, height)
+        // Preserve PNG transparency for logos and PNG inputs; use compressed JPEG for large opaque photos
+        const outputMime =
+          maxSide > LOGO_MAX_SIDE && file.type !== 'image/png' ? 'image/jpeg' : 'image/png'
+        const dataUrl =
+          outputMime === 'image/jpeg'
+            ? canvas.toDataURL('image/jpeg', 0.86)
+            : canvas.toDataURL('image/png')
+        resolve(dataUrl)
       } catch {
         reject(new Error('图片处理失败，请换一张图片'))
       } finally {

@@ -7,8 +7,11 @@ import { EditorSidebar } from '@/components/EditorSidebar'
 import { LinkEditModal } from '@/components/LinkEditModal'
 import { LogoPickerModal } from '@/components/LogoPickerModal'
 import { ResumePaper } from '@/components/ResumePaper'
-import { buildLogoTargetOptions } from '@/components/sidebar/MediaPanels'
-import { type ExperienceSectionKey } from '@/domain/document-mutations'
+import {
+  type ExperienceRef,
+  buildLogoTargetOptions,
+  toExperienceKey,
+} from '@/domain/logo-targets'
 import { EditorProvider, useEditorUiState } from '@/editor/EditorContext'
 import { type ImageEncoder } from '@/media/image-processor'
 import { type StorageAdapter } from '@/store/storage'
@@ -90,10 +93,7 @@ export function ResumeWorkspaceApp({
   const [selectedLogoTargetKey, setSelectedLogoTargetKey] = useState<string | null>(
     () => logoTargets[0]?.compositeKey ?? null,
   )
-  const [logoModalTarget, setLogoModalTarget] = useState<{
-    section: ExperienceSectionKey
-    entryId: string
-  } | null>(null)
+  const [logoModalTarget, setLogoModalTarget] = useState<ExperienceRef | null>(null)
 
   const effectiveLogoTargetKey =
     logoTargets.find((opt) => opt.compositeKey === selectedLogoTargetKey)?.compositeKey ??
@@ -107,9 +107,9 @@ export function ResumeWorkspaceApp({
       ) ?? null)
     : null
 
-  const handleOpenLogoPicker = (section: ExperienceSectionKey, entryId: string) => {
-    setSelectedLogoTargetKey(`${section}:${entryId}`)
-    setLogoModalTarget({ section, entryId })
+  const handleOpenLogoPicker = (target: ExperienceRef) => {
+    setSelectedLogoTargetKey(toExperienceKey(target))
+    setLogoModalTarget(target)
   }
 
   useEffect(() => {

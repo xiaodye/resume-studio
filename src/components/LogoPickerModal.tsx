@@ -8,15 +8,12 @@ import {
   ModalHeader,
 } from '@heroui/react'
 import { Search, Upload } from 'lucide-react'
-import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { BUILTIN_LOGOS, filterBuiltinLogos } from '@/assets/logo-catalog'
 import { type LogoAsset } from '@/domain/resume-schema'
-import {
-  type ImageEncoder,
-  LOGO_MAX_SIDE,
-  processImageFile,
-} from '@/media/image-processor'
+import { type ImageEncoder, LOGO_MAX_SIDE } from '@/media/image-processor'
+import { useImageUpload } from '@/media/use-image-upload'
 
 export interface LogoPickerModalProps {
   isOpen: boolean
@@ -36,39 +33,26 @@ export function LogoPickerModal({
   onClose,
 }: LogoPickerModalProps) {
   const [query, setQuery] = useState('')
-  const [uploadError, setUploadError] = useState<string | null>(null)
-  const [isProcessing, setIsProcessing] = useState(false)
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  const upload = useImageUpload({
+    maxSide: LOGO_MAX_SIDE,
+    encodeImage,
+    onSuccess: (dataUrl, file) => {
+      const baseName = file.name.replace(/\.[^.]+$/, '') || targetLabel
+      onSelectLogo({ type: 'custom', dataUrl, name: baseName })
+      onClose()
+    },
+  })
 
   useEffect(() => {
     if (isOpen) {
       setQuery('')
-      setUploadError(null)
-      setIsProcessing(false)
+      upload.clearError()
     }
   }, [isOpen])
 
   const filteredLogos = useMemo(() => filterBuiltinLogos(query), [query])
   const selectedBuiltinKey = currentLogo?.type === 'builtin' ? currentLogo.key : null
-
-  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-
-    setUploadError(null)
-    setIsProcessing(true)
-    try {
-      const dataUrl = await processImageFile(file, LOGO_MAX_SIDE, encodeImage)
-      const baseName = file.name.replace(/\.[^.]+$/, '') || targetLabel
-      onSelectLogo({ type: 'custom', dataUrl, name: baseName })
-      onClose()
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : '图片处理失败，请换一张图片')
-    } finally {
-      setIsProcessing(false)
-    }
-  }
 
   return (
     <Modal
@@ -92,6 +76,19 @@ export function LogoPickerModal({
             </ModalHeader>
 
             <ModalBody className="gap-4">
+              {currentLogo?.type === 'custom' ? (
+                <div className="flex items-center gap-3 rounded-lg border border-[#183e59]/30 bg-[#eaf3f8] px-3 py-2 text-xs text-[#183e59]">
+                  <img
+                    src={currentLogo.dataUrl}
+                    alt={currentLogo.name || targetLabel}
+                    className="h-7 w-12 object-contain"
+                  />
+                  <span className="font-medium">
+                    当前已选：自定义 Logo{currentLogo.name ? `（${currentLogo.name}）` : ''}
+                  </span>
+                </div>
+              ) : null}
+
               <Input
                 label="搜索公司或平台"
                 labelPlacement="outside"
@@ -149,9 +146,9 @@ export function LogoPickerModal({
                 </div>
               )}
 
-              {uploadError ? (
+              {upload.error ? (
                 <p role="alert" className="m-0 text-xs font-medium text-[#a8442f]">
-                  {uploadError}
+                  {upload.error}
                 </p>
               ) : null}
             </ModalBody>
@@ -159,20 +156,20 @@ export function LogoPickerModal({
             <ModalFooter className="flex items-center justify-between gap-3 border-t border-[#e5edf2]">
               <div className="flex items-center gap-2">
                 <input
-                  ref={fileInputRef}
+                  ref={upload.inputRef}
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   aria-label="上传自定义 Logo"
                   className="hidden"
-                  onChange={handleFileChange}
+                  onChange={upload.handleFileChange}
                 />
                 <Button
                   size="sm"
                   variant="bordered"
                   className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
                   startContent={<Upload className="size-3.5" />}
-                  isLoading={isProcessing}
-                  onPress={() => fileInputRef.current?.click()}
+                  isLoading={upload.isProcessing}
+                  onPress={upload.openFilePicker}
                 >
                   上传自定义 Logo
                 </Button>
