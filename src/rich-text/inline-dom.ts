@@ -96,6 +96,18 @@ export function isRichTextEmpty(nodes: RichTextValue): boolean {
   return true
 }
 
+export function richTextToPlainText(nodes: RichTextValue): string {
+  return nodes
+    .map((node) => {
+      if (node.type === 'break') return ' '
+      if (node.type === 'text') return node.text
+      return node.children.map((child) => child.text).join('')
+    })
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 function appendTextNode(doc: Document, parent: Node, node: TextInlineNode) {
   if (!node.text) return
   if (node.bold) {

@@ -10,8 +10,10 @@ import { EditorProvider, useEditorUiState } from '@/editor/EditorContext'
 import { type StorageAdapter } from '@/store/storage'
 import {
   type SaveStatusKind,
+  canRestoreTopExperience,
   createWorkspaceController,
   getActiveSnapshot,
+  getBulletUndoStatus,
 } from '@/store/workspace-store'
 
 export interface ResumeWorkspaceAppProps {
@@ -63,7 +65,15 @@ export function ResumeWorkspaceApp({
   const workspace = useSelector(controller.store, (state) => state.workspace)
   const revision = useSelector(controller.store, (state) => state.revision)
   const saveStatus = useSelector(controller.store, (state) => state.saveStatus)
+  const selection = useSelector(controller.store, (state) => state.selection)
+  const pendingFocus = useSelector(controller.store, (state) => state.pendingFocus)
   const canUndoText = useSelector(controller.store, (state) => state.textUndoStack.length > 0)
+  const canUndoEducation = useSelector(
+    controller.store,
+    (state) => state.educationUndoStack.length > 0,
+  )
+  const canUndoExperience = useSelector(controller.store, canRestoreTopExperience)
+  const bulletUndoStatus = useSelector(controller.store, getBulletUndoStatus)
 
   useEffect(() => {
     const handlePageHide = () => {
@@ -116,7 +126,17 @@ export function ResumeWorkspaceApp({
         </header>
 
         <div className="grid min-h-[calc(100vh-72px)] grid-cols-1 lg:grid-cols-[286px_minmax(0,1fr)]">
-          <EditorSidebar canUndoText={canUndoText} onUndoText={controller.undoText} />
+          <EditorSidebar
+            document={activeSnapshot.document}
+            selection={selection}
+            undoFlags={{
+              canUndoText,
+              canUndoEducation,
+              canUndoExperience,
+              bulletUndoStatus,
+            }}
+            controller={controller}
+          />
 
           <main className="min-w-0 px-5 py-6">
             <div className="mx-auto flex w-full justify-center overflow-x-auto pb-8">
@@ -124,10 +144,18 @@ export function ResumeWorkspaceApp({
                 document={activeSnapshot.document}
                 settings={activeSnapshot.settings}
                 revision={revision}
+                selection={selection}
+                pendingFocus={pendingFocus}
                 onMutateDocument={controller.mutateDocument}
+                onSelectEducation={controller.selectEducation}
+                onSelectExperience={controller.selectExperience}
+                onSelectProject={controller.selectProject}
+                onSelectSkillsSection={controller.selectSkillsSection}
+                onSelectBullet={controller.selectBullet}
+                onClearPendingFocus={controller.clearPendingFocus}
               />
             </div>
-            <p className="mx-auto mt-2 max-w-[900px] text-center text-xs text-[#667887]">
+            <p className="mx-auto mt-2 max-w-[900px] text-center text-xs text-[#667787]">
               示例内容仅供结构参考，点击纸面任意字段即可直接修改，修改将在停止输入后自动暂存至本机。
             </p>
           </main>

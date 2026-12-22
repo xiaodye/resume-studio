@@ -30,6 +30,8 @@ export interface InlineRichTextProps {
   className?: string
   ariaLabel: string
   dataField: string
+  focusId?: string
+  onActivate?: () => void
 }
 
 function hasVisibleContentAfter(node: Node, boundary: HTMLElement): boolean {
@@ -110,6 +112,8 @@ export function InlineRichText({
   className,
   ariaLabel,
   dataField,
+  focusId,
+  onActivate,
 }: InlineRichTextProps) {
   const editor = useEditorActions()
   const elementRef = useRef<HTMLElement | null>(null)
@@ -252,6 +256,7 @@ export function InlineRichText({
   }
 
   const handleClick = (event: MouseEvent<HTMLElement>) => {
+    onActivate?.()
     const target = event.target as HTMLElement | null
     const anchor = target?.closest?.('a') as HTMLAnchorElement | null
     if (!anchor) return
@@ -295,7 +300,9 @@ export function InlineRichText({
       spellCheck={false}
       aria-label={ariaLabel}
       data-field={dataField}
+      data-focus-id={focusId}
       className={className}
+      onFocus={onActivate}
       onInput={handleInput}
       onKeyDown={handleKeyDown}
       onPaste={handlePaste}
