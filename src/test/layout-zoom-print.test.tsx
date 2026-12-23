@@ -165,6 +165,16 @@ describe('ResumeWorkspaceApp - Slice 05 Layout Controls, Zoom, Pagination, and P
     await user.click(within(listbox3).getByRole('option', { name: '适应屏幕' }))
     expect(paper.style.transform).toBe('scale(1)')
 
+    // Window resize recomputes paper scale from latest stage dimensions
+    const stageEl = document.getElementById('stage') as HTMLElement
+    Object.defineProperty(paper, 'offsetWidth', { configurable: true, value: 800 })
+    Object.defineProperty(paper, 'scrollHeight', { configurable: true, value: 1120 })
+    Object.defineProperty(stageEl, 'clientWidth', { configurable: true, value: 410 })
+    act(() => {
+      window.dispatchEvent(new Event('resize'))
+    })
+    expect(paper.style.transform).toBe('scale(0.5)')
+
     // Narrow-screen sidebar toggle button is in the topbar and controls #editor-sidebar
     const mobileToggle = screen.getByRole('button', { name: /展开排版与编辑工具/ })
     expect(mobileToggle).toHaveAttribute('aria-expanded', 'false')

@@ -28,14 +28,16 @@ export function useImageUpload({ maxSide, encodeImage, onSuccess }: UseImageUplo
 
     setError(null)
     setIsProcessing(true)
+    let dataUrl: string
     try {
-      const dataUrl = await processImageFile(file, maxSide, encodeImage)
-      onSuccess(dataUrl, file)
+      dataUrl = await processImageFile(file, maxSide, encodeImage)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '图片处理失败，请换一张图片')
-    } finally {
       setIsProcessing(false)
+      setError(err instanceof Error ? err.message : '图片处理失败，请换一张图片')
+      return
     }
+    setIsProcessing(false)
+    onSuccess(dataUrl, file)
   }
 
   return {

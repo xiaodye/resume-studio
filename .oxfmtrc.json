@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "singleQuote": true,
+  "semi": false,
+  "tabWidth": 2,
+  "trailingComma": "all",
+  "printWidth": 100,
+  "ignorePatterns": [
+    "dist/**",
+    ".cloudflare/**",
+    ".tanstack/**",
+    ".wrangler/**",
+    ".cta.json",
+    "src/routeTree.gen.ts",
+    "src/assets/logo-catalog.data.json",
+    ".scratch/**",
+    "pnpm-lock.yaml"
+  ]
+}

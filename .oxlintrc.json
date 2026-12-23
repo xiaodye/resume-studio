@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "unicorn", "oxc"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/hooks": "error",
+    "react/syntax": "error",
+    "react/unsupported-syntax": "error",
+    "react/todo": "error",
+    "react/rule-suppression": "error",
+    "react/react-in-jsx-scope": "off"
+  },
+  "ignorePatterns": [
+    "dist/**",
+    ".cloudflare/**",
+    ".tanstack/**",
+    ".wrangler/**",
+    "src/routeTree.gen.ts",
+    ".scratch/**"
+  ]
+}

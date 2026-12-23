@@ -117,9 +117,9 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     unmount()
 
     const reloaded = await renderFullApp({ storage })
-    const reloadedDetail = within(reloaded.getByRole('article', { name: '可编辑简历' })).getByLabelText(
-      '教育详情',
-    )
+    const reloadedDetail = within(
+      reloaded.getByRole('article', { name: '可编辑简历' }),
+    ).getByLabelText('教育详情')
     expect(reloadedDetail.querySelector('b')?.textContent).toBe('统计学')
   })
 
@@ -220,9 +220,9 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     unmount()
 
     const reloaded = await renderFullApp({ storage, onOpenExternalUrl, debounceMs: 10 })
-    const reloadedContact = within(reloaded.getByRole('article', { name: '可编辑简历' })).getByLabelText(
-      '联系方式',
-    )
+    const reloadedContact = within(
+      reloaded.getByRole('article', { name: '可编辑简历' }),
+    ).getByLabelText('联系方式')
     const reloadedAnchor = reloadedContact.querySelector('a')!
     expect(reloadedAnchor).not.toBeNull()
     expect(reloadedAnchor.getAttribute('href')).toBe('mailto:lin.mu@example.com')
@@ -239,13 +239,20 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     expect(reloadedContact.querySelector('a')).toBeNull()
     expect(reloadedContact.textContent).toContain('GitHub 主页')
 
-    // 8. Insert brand new link at collapsed caret position
+    // 8. Insert brand new link at collapsed caret position via Enter key (while ignoring IME Enter)
     placeCaret(reloadedContact.lastChild!, (reloadedContact.lastChild as Text).data.length)
     await user.click(screen.getByRole('button', { name: /插入 \/ 编辑链接/ }))
     const insertDialog = await screen.findByRole('dialog')
+    const insertUrlInput = within(insertDialog).getByLabelText('链接地址')
     await user.type(within(insertDialog).getByLabelText('显示文字'), '在线演示')
-    await user.type(within(insertDialog).getByLabelText('链接地址'), 'demo.example.com/app')
-    await user.click(within(insertDialog).getByRole('button', { name: '确定' }))
+    await user.type(insertUrlInput, 'demo.example.com/app')
+
+    // IME composition Enter must not submit prematurely
+    fireEvent.keyDown(insertUrlInput, { key: 'Enter', isComposing: true })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    // Regular Enter submits the latest draft
+    fireEvent.keyDown(insertUrlInput, { key: 'Enter' })
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull()
     })
@@ -341,14 +348,11 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     unmount()
 
     const reloaded = await renderFullApp({ storage })
-    const reloadedContact = within(reloaded.getByRole('article', { name: '可编辑简历' })).getByLabelText(
-      '联系方式',
-    )
+    const reloadedContact = within(
+      reloaded.getByRole('article', { name: '可编辑简历' }),
+    ).getByLabelText('联系方式')
     expect(
       Array.from(reloadedContact.querySelectorAll('a')).map((a) => a.getAttribute('href')),
-    ).toEqual([
-      'https://github.com/user/repo',
-      'https://en.wikipedia.org/wiki/React_(software)',
-    ])
+    ).toEqual(['https://github.com/user/repo', 'https://en.wikipedia.org/wiki/React_(software)'])
   })
 })

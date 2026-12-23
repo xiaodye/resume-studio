@@ -18,10 +18,16 @@ export function LinkEditModal() {
 
   if (!editor || !modalState) return null
 
+  const handleSubmit = () => {
+    editor.submitLinkModal({ text: modalState.text, url: modalState.url })
+  }
+
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    const nativeEvent = event.nativeEvent as globalThis.KeyboardEvent
+    if (nativeEvent.isComposing || nativeEvent.keyCode === 229) return
     if (event.key === 'Enter') {
       event.preventDefault()
-      editor.submitLinkModal()
+      handleSubmit()
     }
   }
 
@@ -43,7 +49,8 @@ export function LinkEditModal() {
             </ModalHeader>
             <ModalBody className="gap-4">
               <p className="m-0 text-xs leading-relaxed text-[#617180]">
-                输入网址（支持自动补全 https://）或邮箱地址；编辑时普通点击改字，按住 ⌘ / Ctrl + 点击可打开链接。
+                输入网址（支持自动补全 https://）或邮箱地址；编辑时普通点击改字，按住 ⌘ / Ctrl +
+                点击可打开链接。
               </p>
               <Input
                 label="显示文字"
@@ -69,12 +76,7 @@ export function LinkEditModal() {
             <ModalFooter className="flex items-center justify-between gap-2">
               <div>
                 {modalState.isEditing ? (
-                  <Button
-                    color="danger"
-                    variant="flat"
-                    size="sm"
-                    onPress={editor.removeActiveLink}
-                  >
+                  <Button color="danger" variant="flat" size="sm" onPress={editor.removeActiveLink}>
                     取消链接
                   </Button>
                 ) : null}
@@ -83,11 +85,7 @@ export function LinkEditModal() {
                 <Button variant="bordered" size="sm" onPress={editor.closeLinkModal}>
                   取消
                 </Button>
-                <Button
-                  size="sm"
-                  className="bg-[#183e59] text-white"
-                  onPress={editor.submitLinkModal}
-                >
+                <Button size="sm" className="bg-[#183e59] text-white" onPress={handleSubmit}>
                   确定
                 </Button>
               </div>

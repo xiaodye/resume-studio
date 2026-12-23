@@ -1,4 +1,4 @@
-import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useRef } from 'react'
+import { type CSSProperties, type KeyboardEvent, useEffect, useRef } from 'react'
 
 import { resolveLogoImage } from '@/assets/logo-catalog'
 import { InlineRichText } from '@/components/InlineRichText'
@@ -28,10 +28,7 @@ import {
 } from '@/domain/resume-schema'
 import { richTextToPlainText } from '@/rich-text/inline-dom'
 import { focusTargetId } from '@/store/focus-target'
-import {
-  type PendingFocusRequest,
-  type WorkspaceSelection,
-} from '@/store/workspace-store'
+import { type PendingFocusRequest, type WorkspaceSelection } from '@/store/workspace-store'
 
 export interface ResumePaperProps {
   document: ResumeDocument
@@ -232,7 +229,9 @@ function ExperienceSubProjects({
             key={project.id}
             project={project}
             revision={revision}
-            className={markFirstSummary && projectIndex === 0 ? 'project project-summary' : 'project'}
+            className={
+              markFirstSummary && projectIndex === 0 ? 'project project-summary' : 'project'
+            }
             bulletAriaPrefix={bulletAriaPrefix}
             isSelectedProject={isSelectedProject}
             selectedBulletId={selectedBulletId}
@@ -290,13 +289,10 @@ export function ResumePaper({
   const paperRef = useRef<HTMLElement | null>(null)
   const { header, sections } = document
 
-  const setPaperRef = useCallback(
-    (node: HTMLElement | null) => {
-      paperRef.current = node
-      onPaperElementChange?.(node)
-    },
-    [onPaperElementChange],
-  )
+  const setPaperRef = (node: HTMLElement | null) => {
+    paperRef.current = node
+    onPaperElementChange?.(node)
+  }
 
   useEffect(() => {
     if (!pendingFocus || !paperRef.current) return
@@ -321,9 +317,7 @@ export function ResumePaper({
 
   const isSkillsSelected = selection.bulletHost?.kind === 'skills'
   const selectedSkillBulletId =
-    selection.bullet && selection.bullet.host.kind === 'skills'
-      ? selection.bullet.bulletId
-      : null
+    selection.bullet && selection.bullet.host.kind === 'skills' ? selection.bullet.bulletId : null
 
   const paperClassName = settings.showPhoto ? 'resume-paper' : 'resume-paper hide-photo'
   const paperStyle: CSSProperties = {

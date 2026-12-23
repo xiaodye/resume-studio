@@ -1,13 +1,4 @@
-import {
-  type ReactNode,
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { type ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react'
 
 import {
   type LinkSelectionInfo,
@@ -38,7 +29,7 @@ export interface EditorActionsContextValue {
   openLinkModal: () => void
   closeLinkModal: () => void
   updateLinkModalDraft: (patch: { text?: string; url?: string }) => void
-  submitLinkModal: () => void
+  submitLinkModal: (draft: { text: string; url: string }) => void
   removeActiveLink: () => void
   openExternalUrl: (href: string) => void
 }
@@ -53,8 +44,7 @@ const EditorUiStateContext = createContext<EditorUiStateContextValue | null>(nul
 
 function findClosestEditable(node: Node | null, paperRoot: HTMLElement | null): HTMLElement | null {
   if (!node || !paperRoot) return null
-  const startEl =
-    node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement
+  const startEl = node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement
   const editable = startEl?.closest?.('[contenteditable="true"]') as HTMLElement | null
   if (!editable || !paperRoot.contains(editable)) return null
   return editable
@@ -79,23 +69,16 @@ const CLOSED_LINK_MODAL: LinkModalState = {
   error: null,
 }
 
-export function EditorProvider({
-  children,
-  onUndoText,
-  onOpenExternalUrl,
-}: EditorProviderProps) {
+export function EditorProvider({ children, onUndoText, onOpenExternalUrl }: EditorProviderProps) {
   const fieldSyncMapRef = useRef(new WeakMap<HTMLElement, () => void>())
   const lastRangeRef = useRef<Range | null>(null)
   const pendingLinkInfoRef = useRef<LinkSelectionInfo | null>(null)
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [linkModalState, setLinkModalState] = useState<LinkModalState>(CLOSED_LINK_MODAL)
-  const linkModalStateRef = useRef(linkModalState)
-  linkModalStateRef.current = linkModalState
-
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null)
 
-  const showFeedback = useCallback((message: string) => {
+  const showFeedback = (message: string) => {
     setFeedbackMessage(message)
     if (feedbackTimerRef.current !== null) {
       clearTimeout(feedbackTimerRef.current)
@@ -103,7 +86,7 @@ export function EditorProvider({
     feedbackTimerRef.current = setTimeout(() => {
       setFeedbackMessage(null)
     }, 3200)
-  }, [])
+  }
 
   useEffect(() => {
     const handleSelectionChange = () => {
@@ -125,20 +108,20 @@ export function EditorProvider({
     }
   }, [])
 
-  const registerField = useCallback((element: HTMLElement, syncFromDom: () => void) => {
+  const registerField = (element: HTMLElement, syncFromDom: () => void) => {
     fieldSyncMapRef.current.set(element, syncFromDom)
     return () => {
       fieldSyncMapRef.current.delete(element)
     }
-  }, [])
+  }
 
-  const rememberRange = useCallback((range: Range | null) => {
+  const rememberRange = (range: Range | null) => {
     if (range) {
       lastRangeRef.current = range.cloneRange()
     }
-  }, [])
+  }
 
-  const getActiveRange = useCallback((): { field: HTMLElement; range: Range } | null => {
+  const getActiveRange = (): { field: HTMLElement; range: Range } | null => {
     const paperRoot = document.getElementById('resume')
     if (!paperRoot) return null
 
@@ -166,9 +149,9 @@ export function EditorProvider({
     if (!startField || startField !== endField) return null
 
     return { field: startField, range }
-  }, [])
+  }
 
-  const toggleBoldSelection = useCallback(() => {
+  const toggleBoldSelection = () => {
     const active = getActiveRange()
     if (!active || active.range.collapsed) {
       showFeedback('请先在简历中选中要加粗的文字')
@@ -181,9 +164,9 @@ export function EditorProvider({
     if (result.changed) {
       fieldSyncMapRef.current.get(active.field)?.()
     }
-  }, [getActiveRange, showFeedback])
+  }
 
-  const openLinkModal = useCallback(() => {
+  const openLinkModal = () => {
     const active = getActiveRange()
     if (!active) {
       showFeedback('请先在简历中点击位置或选中要添加链接的文字')
@@ -198,23 +181,23 @@ export function EditorProvider({
       url: info.initialUrl,
       error: null,
     })
-  }, [getActiveRange, showFeedback])
+  }
 
-  const closeLinkModal = useCallback(() => {
+  const closeLinkModal = () => {
     pendingLinkInfoRef.current = null
     setLinkModalState(CLOSED_LINK_MODAL)
-  }, [])
+  }
 
-  const updateLinkModalDraft = useCallback((patch: { text?: string; url?: string }) => {
+  const updateLinkModalDraft = (patch: { text?: string; url?: string }) => {
     setLinkModalState((prev) => ({
       ...prev,
       text: patch.text ?? prev.text,
       url: patch.url ?? prev.url,
       error: patch.url !== undefined ? null : prev.error,
     }))
-  }, [])
+  }
 
-  const removeActiveLink = useCallback(() => {
+  const removeActiveLink = () => {
     const info = pendingLinkInfoRef.current
     if (!info?.existingLink) {
       closeLinkModal()
@@ -227,18 +210,17 @@ export function EditorProvider({
     fieldSyncMapRef.current.get(info.field)?.()
     closeLinkModal()
     showFeedback('已取消链接')
-  }, [closeLinkModal, showFeedback])
+  }
 
-  const submitLinkModal = useCallback(() => {
+  const submitLinkModal = (draft: { text: string; url: string }) => {
     const info = pendingLinkInfoRef.current
     if (!info) {
       closeLinkModal()
       return
     }
 
-    const currentDraft = linkModalStateRef.current
-    const trimmedUrl = currentDraft.url.trim()
-    const trimmedText = currentDraft.text.trim()
+    const trimmedUrl = draft.url.trim()
+    const trimmedText = draft.text.trim()
 
     if (info.existingLink && !trimmedUrl) {
       removeActiveLink()
@@ -261,59 +243,37 @@ export function EditorProvider({
     fieldSyncMapRef.current.get(info.field)?.()
     closeLinkModal()
     showFeedback(info.existingLink ? '链接已更新' : '链接已添加')
-  }, [closeLinkModal, removeActiveLink, showFeedback])
+  }
 
-  const openExternalUrl = useCallback(
-    (href: string) => {
-      const safe = normalizeLinkUrl(href, { allowBareDomain: false })
-      if (!safe) return
-      const opener = onOpenExternalUrl ?? defaultOpenExternalUrl
-      opener(safe)
-    },
-    [onOpenExternalUrl],
-  )
+  const openExternalUrl = (href: string) => {
+    const safe = normalizeLinkUrl(href, { allowBareDomain: false })
+    if (!safe) return
+    const opener = onOpenExternalUrl ?? defaultOpenExternalUrl
+    opener(safe)
+  }
 
-  const actionsValue = useMemo<EditorActionsContextValue>(
-    () => ({
-      registerField,
-      rememberRange,
-      toggleBoldSelection,
-      undoText: onUndoText,
-      openLinkModal,
-      closeLinkModal,
-      updateLinkModalDraft,
-      submitLinkModal,
-      removeActiveLink,
-      openExternalUrl,
-    }),
-    [
-      registerField,
-      rememberRange,
-      toggleBoldSelection,
-      onUndoText,
-      openLinkModal,
-      closeLinkModal,
-      updateLinkModalDraft,
-      submitLinkModal,
-      removeActiveLink,
-      openExternalUrl,
-    ],
-  )
+  const actionsValue: EditorActionsContextValue = {
+    registerField,
+    rememberRange,
+    toggleBoldSelection,
+    undoText: onUndoText,
+    openLinkModal,
+    closeLinkModal,
+    updateLinkModalDraft,
+    submitLinkModal,
+    removeActiveLink,
+    openExternalUrl,
+  }
 
-  const uiStateValue = useMemo<EditorUiStateContextValue>(
-    () => ({
-      linkModalState,
-      feedbackMessage,
-    }),
-    [linkModalState, feedbackMessage],
-  )
+  const uiStateValue: EditorUiStateContextValue = {
+    linkModalState,
+    feedbackMessage,
+  }
 
   return (
-    <EditorActionsContext.Provider value={actionsValue}>
-      <EditorUiStateContext.Provider value={uiStateValue}>
-        {children}
-      </EditorUiStateContext.Provider>
-    </EditorActionsContext.Provider>
+    <EditorActionsContext value={actionsValue}>
+      <EditorUiStateContext value={uiStateValue}>{children}</EditorUiStateContext>
+    </EditorActionsContext>
   )
 }
 

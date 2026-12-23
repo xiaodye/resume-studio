@@ -9,7 +9,7 @@ import {
   PanelLeftOpen,
   Printer,
 } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 
 import { CanvasToolbar } from '@/components/CanvasToolbar'
 import { EditorSidebar } from '@/components/EditorSidebar'
@@ -17,11 +17,7 @@ import { LinkEditModal } from '@/components/LinkEditModal'
 import { LogoPickerModal } from '@/components/LogoPickerModal'
 import { ResumePaper } from '@/components/ResumePaper'
 import { WorkspaceDataMenu } from '@/components/WorkspaceDataMenu'
-import {
-  type ExperienceRef,
-  buildLogoTargetOptions,
-  toExperienceKey,
-} from '@/domain/logo-targets'
+import { type ExperienceRef, buildLogoTargetOptions, toExperienceKey } from '@/domain/logo-targets'
 import { EditorProvider, useEditorUiState } from '@/editor/EditorContext'
 import { usePaperLayout } from '@/layout/use-paper-layout'
 import { type ImageEncoder } from '@/media/image-processor'
@@ -102,7 +98,7 @@ export function ResumeWorkspaceApp({
   const activeSnapshot = getActiveSnapshot(workspace)
   const { document: resumeDoc, settings } = activeSnapshot
 
-  const logoTargets = useMemo(() => buildLogoTargetOptions(resumeDoc), [resumeDoc])
+  const logoTargets = buildLogoTargetOptions(resumeDoc)
 
   const [selectedLogoTargetKey, setSelectedLogoTargetKey] = useState<string | null>(
     () => logoTargets[0]?.compositeKey ?? null,
@@ -120,8 +116,7 @@ export function ResumeWorkspaceApp({
 
   const activeModalLogoOption = logoModalTarget
     ? (logoTargets.find(
-        (opt) =>
-          opt.section === logoModalTarget.section && opt.entryId === logoModalTarget.entryId,
+        (opt) => opt.section === logoModalTarget.section && opt.entryId === logoModalTarget.entryId,
       ) ?? null)
     : null
 
@@ -130,18 +125,18 @@ export function ResumeWorkspaceApp({
     setLogoModalTarget(target)
   }
 
-  const blurActiveElement = useCallback(() => {
+  const blurActiveElement = () => {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur()
     }
-  }, [])
+  }
 
-  const handleWorkspaceReplaced = useCallback(() => {
+  const handleWorkspaceReplaced = () => {
     setSelectedLogoTargetKey(null)
     setLogoModalTarget(null)
-  }, [])
+  }
 
-  const handlePrintPdf = useCallback(() => {
+  const handlePrintPdf = () => {
     blurActiveElement()
     controller.flush()
     if (onPrint) {
@@ -149,7 +144,7 @@ export function ResumeWorkspaceApp({
     } else if (typeof window !== 'undefined' && typeof window.print === 'function') {
       window.print()
     }
-  }, [blurActiveElement, controller, onPrint])
+  }
 
   useEffect(() => {
     const handlePageHide = () => {
@@ -166,10 +161,7 @@ export function ResumeWorkspaceApp({
   const statusPresentation = STATUS_PRESENTATION[saveStatus.kind]
 
   return (
-    <EditorProvider
-      onUndoText={controller.undoText}
-      onOpenExternalUrl={onOpenExternalUrl}
-    >
+    <EditorProvider onUndoText={controller.undoText} onOpenExternalUrl={onOpenExternalUrl}>
       <div className="workbench-shell min-h-screen bg-[#e9eef2] text-[#192c3c]">
         <header className="workbench-topbar no-print sticky top-0 z-20 flex min-h-[72px] flex-wrap items-center justify-between gap-4 border-b border-[#d9e2e9] bg-white px-6 py-3">
           <div className="flex items-center gap-3">
@@ -256,11 +248,7 @@ export function ResumeWorkspaceApp({
           />
 
           <main className="stage-area min-w-0 px-5 py-5">
-            <CanvasToolbar
-              metrics={paperMetrics}
-              zoomMode={zoomMode}
-              onZoomChange={setZoomMode}
-            />
+            <CanvasToolbar metrics={paperMetrics} zoomMode={zoomMode} onZoomChange={setZoomMode} />
 
             <div ref={stageRef} id="stage" className="stage w-full overflow-x-auto pt-1.5 pb-8">
               <div
@@ -292,7 +280,8 @@ export function ResumeWorkspaceApp({
             </div>
 
             <p className="edit-help no-print mx-auto mt-2 max-w-[900px] text-center text-xs text-[#667887]">
-              示例内容仅供结构参考，点击纸面任意字段即可直接修改；辅助选中线与空照片占位框不会出现在打印 PDF 中。
+              示例内容仅供结构参考，点击纸面任意字段即可直接修改；辅助选中线与空照片占位框不会出现在打印
+              PDF 中。
             </p>
           </main>
         </div>

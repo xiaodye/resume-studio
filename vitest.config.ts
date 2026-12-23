@@ -1,9 +1,15 @@
-import { defineConfig } from 'vitest/config'
 import viteReact from '@vitejs/plugin-react'
+import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },
-  plugins: [viteReact()],
+  plugins: [
+    viteReact({
+      compiler: {
+        reportDiagnostics: true,
+      },
+    }),
+  ],
   test: {
     environment: 'jsdom',
     globals: true,

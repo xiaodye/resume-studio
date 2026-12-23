@@ -60,10 +60,7 @@ export interface LayoutSettingsPanelProps {
   onUpdateSettings: (patch: Partial<LayoutSettings>) => void
 }
 
-export function LayoutSettingsPanel({
-  settings,
-  onUpdateSettings,
-}: LayoutSettingsPanelProps) {
+export function LayoutSettingsPanel({ settings, onUpdateSettings }: LayoutSettingsPanelProps) {
   return (
     <section className="border-t border-[#d9e2e9] py-4" aria-labelledby="layout-settings-heading">
       <h2 id="layout-settings-heading" className="m-0 mb-3 text-[15px] font-bold text-[#192c3c]">
@@ -148,7 +145,8 @@ export function ExportPdfPanel({ onPrintPdf }: ExportPdfPanelProps) {
         保存与导出
       </h2>
       <p className="m-0 mb-3 text-xs leading-relaxed text-[#617180]">
-        使用浏览器原生打印 / 系统另存为 PDF，零外部字体包袱，保留高清矢量文字、原版系统字体与可点击超链接。
+        使用浏览器原生打印 / 系统另存为
+        PDF，零外部字体包袱，保留高清矢量文字、原版系统字体与可点击超链接。
       </p>
       <Button
         fullWidth

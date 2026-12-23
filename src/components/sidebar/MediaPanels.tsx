@@ -154,11 +154,7 @@ export function PortraitPhotoPanel({
       </div>
 
       <div className="mt-3">
-        <Switch
-          size="sm"
-          isSelected={settings.showPhoto}
-          onValueChange={onSetShowPhoto}
-        >
+        <Switch size="sm" isSelected={settings.showPhoto} onValueChange={onSetShowPhoto}>
           <span className="text-sm text-[#192c3c]">显示证件照</span>
         </Switch>
       </div>

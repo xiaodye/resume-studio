@@ -18,7 +18,7 @@
   color: #202a35;
   font-size: var(--body-size);
   line-height: var(--leading);
-  font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+  font-family: 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
   overflow: visible;
 }
 
@@ -51,23 +51,23 @@
 
 /* Preserve clickable hit area when an editable field is cleared */
 .resume-paper .project li[contenteditable],
-.resume-paper [data-section="skills"] li[contenteditable] {
+.resume-paper [data-section='skills'] li[contenteditable] {
   min-height: 1.2em;
 }
 
 .resume-paper p[contenteditable]:empty,
-.resume-paper p[contenteditable][data-empty="true"],
+.resume-paper p[contenteditable][data-empty='true'],
 .resume-paper div[contenteditable]:empty,
-.resume-paper div[contenteditable][data-empty="true"],
+.resume-paper div[contenteditable][data-empty='true'],
 .resume-paper h1[contenteditable]:empty,
-.resume-paper h1[contenteditable][data-empty="true"],
+.resume-paper h1[contenteditable][data-empty='true'],
 .resume-paper h2[contenteditable]:empty,
-.resume-paper h2[contenteditable][data-empty="true"] {
+.resume-paper h2[contenteditable][data-empty='true'] {
   min-height: 1.2em;
 }
 
 .resume-paper span[contenteditable]:empty,
-.resume-paper span[contenteditable][data-empty="true"] {
+.resume-paper span[contenteditable][data-empty='true'] {
   display: inline-block;
   min-width: 1.4em;
   min-height: 1em;
@@ -166,7 +166,7 @@
 }
 
 .resume-paper .section-title::after {
-  content: "";
+  content: '';
   height: 0.5pt;
   background-color: #b7c9d7;
   flex: 1;
@@ -177,13 +177,13 @@
 }
 
 .resume-paper .project.selected,
-.resume-paper [data-section="skills"].selected {
+.resume-paper [data-section='skills'].selected {
   outline: 1px dashed #97b9cf;
   outline-offset: 3px;
 }
 
 .resume-paper .project li.selected,
-.resume-paper [data-section="skills"] li.selected {
+.resume-paper [data-section='skills'] li.selected {
   outline: 1.5px solid #6ea6c6;
   outline-offset: 2px;
   border-radius: 2px;
@@ -224,7 +224,7 @@
   font-size: 10.5pt;
 }
 
-.resume-paper .school-badge[data-empty="true"]:not(:focus):not(:hover) {
+.resume-paper .school-badge[data-empty='true']:not(:focus):not(:hover) {
   min-width: 0.4em;
 }
 
@@ -246,14 +246,14 @@
 }
 
 /* Shared bullet list styling (skills section + project items) */
-.resume-paper [data-section="skills"] ul,
+.resume-paper [data-section='skills'] ul,
 .resume-paper .project ul {
   margin: 0;
   padding: 0 0 0 10pt;
   list-style: none;
 }
 
-.resume-paper [data-section="skills"] li,
+.resume-paper [data-section='skills'] li,
 .resume-paper .project li {
   margin: var(--para-gap) 0;
   font-size: var(--body-size);
@@ -265,9 +265,9 @@
   position: relative;
 }
 
-.resume-paper [data-section="skills"] li::before,
+.resume-paper [data-section='skills'] li::before,
 .resume-paper .project li::before {
-  content: "•";
+  content: '•';
   position: absolute;
   left: -9pt;
   top: 0;
@@ -364,7 +364,7 @@
 }
 
 .resume-paper .project-scope::before {
-  content: "|";
+  content: '|';
   margin-right: 6pt;
   color: #9eacb7;
 }
@@ -424,7 +424,7 @@
 }
 
 .resume-paper .personal-heading .project-role::before {
-  content: "|";
+  content: '|';
   margin-right: 6pt;
   color: #9eacb7;
 }
@@ -475,14 +475,14 @@
   .canvas-toolbar,
   .edit-help,
   dialog,
-  [role="alert"],
-  [role="dialog"],
-  [role="alertdialog"],
-  [role="listbox"],
-  [data-slot="backdrop"],
-  [data-slot="popover"],
-  body > div:has(> [data-slot="wrapper"] > [role="dialog"]),
-  body > div:has(> [data-slot="wrapper"] > [role="alertdialog"]) {
+  [role='alert'],
+  [role='dialog'],
+  [role='alertdialog'],
+  [role='listbox'],
+  [data-slot='backdrop'],
+  [data-slot='popover'],
+  body > div:has(> [data-slot='wrapper'] > [role='dialog']),
+  body > div:has(> [data-slot='wrapper'] > [role='alertdialog']) {
     display: none !important;
   }
 
@@ -521,21 +521,21 @@
   }
 
   .resume-paper .project.selected,
-  .resume-paper [data-section="skills"].selected,
+  .resume-paper [data-section='skills'].selected,
   .resume-paper .project li.selected,
-  .resume-paper [data-section="skills"] li.selected {
+  .resume-paper [data-section='skills'] li.selected {
     outline: none !important;
   }
 
   .resume-paper .project li[contenteditable],
-  .resume-paper [data-section="skills"] li[contenteditable],
+  .resume-paper [data-section='skills'] li[contenteditable],
   .resume-paper [contenteditable]:empty,
-  .resume-paper [contenteditable][data-empty="true"] {
+  .resume-paper [contenteditable][data-empty='true'] {
     min-height: 0 !important;
     min-width: 0 !important;
   }
 
-  .resume-paper .school-badge[data-empty="true"] {
+  .resume-paper .school-badge[data-empty='true'] {
     display: none !important;
   }
 
@@ -564,7 +564,7 @@
 
   .resume-paper .education-entry,
   .resume-paper .project li,
-  .resume-paper [data-section="skills"] li,
+  .resume-paper [data-section='skills'] li,
   .resume-paper .portrait,
   .resume-paper .company-logo,
   .resume-paper .personal-heading img {

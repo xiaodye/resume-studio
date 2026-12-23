@@ -11,9 +11,7 @@ export interface BuiltinLogoItem {
 
 export const BUILTIN_LOGOS: readonly BuiltinLogoItem[] = rawCatalog as BuiltinLogoItem[]
 
-const LOGO_BY_KEY = new Map<string, BuiltinLogoItem>(
-  BUILTIN_LOGOS.map((item) => [item.key, item]),
-)
+const LOGO_BY_KEY = new Map<string, BuiltinLogoItem>(BUILTIN_LOGOS.map((item) => [item.key, item]))
 
 export function findBuiltinLogoByKey(key: string): BuiltinLogoItem | null {
   return LOGO_BY_KEY.get(key) ?? null

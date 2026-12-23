@@ -2,17 +2,10 @@ import { Button, Select, SelectItem } from '@heroui/react'
 import { Bold, Link2, Plus, RotateCcw, Trash2, Undo2 } from 'lucide-react'
 import { type MouseEvent } from 'react'
 
-import {
-  ExportPdfPanel,
-  LayoutSettingsPanel,
-} from '@/components/sidebar/LayoutSettingsPanel'
+import { ExportPdfPanel, LayoutSettingsPanel } from '@/components/sidebar/LayoutSettingsPanel'
 import { LogoPanel, PortraitPhotoPanel } from '@/components/sidebar/MediaPanels'
 import { extractSingleKey } from '@/components/sidebar/select-utils'
-import {
-  findExperienceEntry,
-  findSubProject,
-  getBulletsForHost,
-} from '@/domain/document-mutations'
+import { findExperienceEntry, findSubProject, getBulletsForHost } from '@/domain/document-mutations'
 import { type ExperienceRef, type LogoTargetOption } from '@/domain/logo-targets'
 import { type LayoutSettings, type ResumeDocument } from '@/domain/resume-schema'
 import { useEditorActions } from '@/editor/EditorContext'
@@ -51,10 +44,7 @@ function summarizeText(text: string, maxLen = 48): string {
   return text.length > maxLen ? `${text.slice(0, maxLen)}…` : text
 }
 
-function getSelectedBulletSummary(
-  doc: ResumeDocument,
-  selection: WorkspaceSelection,
-): string {
+function getSelectedBulletSummary(doc: ResumeDocument, selection: WorkspaceSelection): string {
   if (!selection.bullet) {
     return '点击项目或技能中的一条要点，即可新增或单独删除。'
   }
@@ -67,10 +57,7 @@ function getSelectedBulletSummary(
   return `已选第 ${index + 1} 条：${summarizeText(text)}`
 }
 
-function getActiveContentSummary(
-  doc: ResumeDocument,
-  selection: WorkspaceSelection,
-): string {
+function getActiveContentSummary(doc: ResumeDocument, selection: WorkspaceSelection): string {
   if (selection.bulletHost?.kind === 'skills') {
     return '当前内容：技能栏（可新增或删除要点）'
   }
@@ -97,9 +84,7 @@ function getActiveContentSummary(
     )
     if (entry) {
       const label =
-        'company' in entry
-          ? richTextToPlainText(entry.company)
-          : richTextToPlainText(entry.title)
+        'company' in entry ? richTextToPlainText(entry.company) : richTextToPlainText(entry.title)
       return `当前内容：${label || '当前经历'}（暂无子项目，可点击下方新增）`
     }
   }
@@ -141,7 +126,8 @@ export function EditorSidebar({
       className={`no-print ${mobileToolsOpen ? 'block' : 'hidden'} border-r border-[#d9e2e9] bg-white px-5 py-5 lg:sticky lg:top-[72px] lg:block lg:h-[calc(100vh-72px)] lg:overflow-y-auto`}
     >
       <p className="m-0 mb-4 text-sm leading-relaxed text-[#526575]">
-        直接点击右侧 A4 纸面上的任意文字即可修改；选中文字可加粗或加链接，点击任意经历或要点可快速增删与撤销。
+        直接点击右侧 A4
+        纸面上的任意文字即可修改；选中文字可加粗或加链接，点击任意经历或要点可快速增删与撤销。
       </p>
 
       {/* 1. 要点编辑 */}
@@ -276,7 +262,10 @@ export function EditorSidebar({
       </section>
 
       {/* 3. 经历管理 */}
-      <section className="border-t border-[#d9e2e9] py-4" aria-labelledby="experience-tools-heading">
+      <section
+        className="border-t border-[#d9e2e9] py-4"
+        aria-labelledby="experience-tools-heading"
+      >
         <h2 id="experience-tools-heading" className="m-0 mb-3 text-[15px] font-bold text-[#192c3c]">
           经历管理
         </h2>
@@ -389,14 +378,13 @@ export function EditorSidebar({
         selectedTargetKey={selectedLogoTargetKey}
         onSelectTargetKey={onSelectLogoTargetKey}
         onOpenLogoPicker={onOpenLogoPicker}
-        onRemoveLogo={(target) => controller.setExperienceLogo(target.section, target.entryId, null)}
+        onRemoveLogo={(target) =>
+          controller.setExperienceLogo(target.section, target.entryId, null)
+        }
       />
 
       {/* 5. 排版设置 */}
-      <LayoutSettingsPanel
-        settings={settings}
-        onUpdateSettings={controller.updateLayoutSettings}
-      />
+      <LayoutSettingsPanel settings={settings} onUpdateSettings={controller.updateLayoutSettings} />
 
       {/* 6. 文字与子项目 */}
       <section className="border-t border-[#d9e2e9] py-4" aria-labelledby="text-tools-heading">

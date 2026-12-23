@@ -148,9 +148,9 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     expect(screen.getByRole('button', { name: '撤销文字' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '撤销最近一次删除' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '撤销删除要点' })).toBeDisabled()
-    expect(
-      screen.getByRole('button', { name: /选择 Logo 所在公司或平台/ }).textContent,
-    ).toContain(firstLogoOptionText.trim())
+    expect(screen.getByRole('button', { name: /选择 Logo 所在公司或平台/ }).textContent).toContain(
+      firstLogoOptionText.trim(),
+    )
 
     // Persisted immediately to storage (without waiting for 5000ms debounce)
     const persisted = JSON.parse(storage.getItem(WORKSPACE_STORAGE_KEY)!) as ReturnType<
@@ -370,11 +370,9 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     // 4. Incompatible schemaVersion
     await user.upload(
       fileInput,
-      new File(
-        [JSON.stringify({ ...safeWorkspace, schemaVersion: 2 })],
-        'future-version.json',
-        { type: 'application/json' },
-      ),
+      new File([JSON.stringify({ ...safeWorkspace, schemaVersion: 2 })], 'future-version.json', {
+        type: 'application/json',
+      }),
     )
     expect(await screen.findByText(/版本不兼容/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
