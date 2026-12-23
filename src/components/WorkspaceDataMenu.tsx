@@ -12,7 +12,7 @@ import {
   addToast,
 } from '@heroui/react'
 import { ChevronDown, Database, Download, RotateCcw, Upload } from 'lucide-react'
-import { type ChangeEvent, useCallback, useRef, useState } from 'react'
+import { type ChangeEvent, useRef, useState } from 'react'
 
 import {
   type WorkspaceBackupSummary,
@@ -69,7 +69,7 @@ export function WorkspaceDataMenu({
   } | null>(null)
   const importInputRef = useRef<HTMLInputElement | null>(null)
 
-  const handleExportJsonBackup = useCallback(() => {
+  const handleExportJsonBackup = () => {
     onBlurActiveElement()
     controller.flush()
     const currentWorkspace = controller.store.state.workspace
@@ -85,9 +85,9 @@ export function WorkspaceDataMenu({
       description: filename,
       color: 'success',
     })
-  }, [controller, onBlurActiveElement, onDownloadFile])
+  }
 
-  const handleImportFileChange = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
+  const handleImportFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
@@ -115,9 +115,9 @@ export function WorkspaceDataMenu({
     }
 
     setPendingImport({ workspace: parsed.workspace, summary: parsed.summary })
-  }, [])
+  }
 
-  const handleConfirmImportBackup = useCallback(() => {
+  const handleConfirmImportBackup = () => {
     if (!pendingImport) return
     onBlurActiveElement()
     const { workspace: nextWorkspace, summary } = pendingImport
@@ -138,9 +138,9 @@ export function WorkspaceDataMenu({
         color: 'warning',
       })
     }
-  }, [controller, onBlurActiveElement, onWorkspaceReplaced, pendingImport])
+  }
 
-  const handleConfirmResetTemplate = useCallback(() => {
+  const handleConfirmResetTemplate = () => {
     onBlurActiveElement()
     const persisted = controller.resetToDefaultTemplate()
     onWorkspaceReplaced()
@@ -159,7 +159,7 @@ export function WorkspaceDataMenu({
         color: 'warning',
       })
     }
-  }, [controller, onBlurActiveElement, onWorkspaceReplaced])
+  }
 
   return (
     <>
@@ -231,7 +231,8 @@ export function WorkspaceDataMenu({
               </ModalHeader>
               <ModalBody className="gap-3">
                 <p className="m-0 text-sm leading-relaxed text-[#354858]">
-                  确认后将把当前简历内容恢复为初始示例模板（证件照与自定义 Logo 会一并清除），但会保留您当前的排版设置。
+                  确认后将把当前简历内容恢复为初始示例模板（证件照与自定义 Logo
+                  会一并清除），但会保留您当前的排版设置。
                 </p>
                 <BackupHintBanner
                   message="此操作无法撤销，建议先导出 JSON 备份。"

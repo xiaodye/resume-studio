@@ -3,8 +3,8 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type MouseEvent,
-  useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
 } from 'react'
@@ -103,6 +103,14 @@ function insertInlineBreakAtSelection(container: HTMLElement): boolean {
   return true
 }
 
+function syncEmptyAttribute(el: HTMLElement, nodes: RichTextValue): void {
+  if (isRichTextEmpty(nodes)) {
+    el.setAttribute('data-empty', 'true')
+  } else {
+    el.removeAttribute('data-empty')
+  }
+}
+
 export function InlineRichText({
   as = 'span',
   value,
@@ -118,41 +126,37 @@ export function InlineRichText({
   const editor = useEditorActions()
   const elementRef = useRef<HTMLElement | null>(null)
   const isComposingRef = useRef(false)
-  const latestValueRef = useRef<RichTextValue>(value)
-  latestValueRef.current = value
-  const onChangeRef = useRef(onChange)
-  onChangeRef.current = onChange
 
-  const syncEmptyAttribute = (el: HTMLElement, nodes: RichTextValue) => {
-    if (isRichTextEmpty(nodes)) {
-      el.setAttribute('data-empty', 'true')
-    } else {
-      el.removeAttribute('data-empty')
-    }
-  }
-
-  const emitFromDom = useCallback(() => {
+  const emitFromDom = () => {
     const el = elementRef.current
     if (!el) return
     pruneObsoleteSentinels(el)
     const parsed = parseElementToInlineNodes(el)
     syncEmptyAttribute(el, parsed)
-    onChangeRef.current(parsed)
-  }, [])
+    onChange(parsed)
+  }
+
+  const onEmitFromDom = useEffectEvent(() => {
+    emitFromDom()
+  })
+
+  const syncDomFromModel = useEffectEvent((el: HTMLElement) => {
+    renderInlineNodesToElement(el, value)
+    syncEmptyAttribute(el, value)
+  })
 
   useEffect(() => {
     const el = elementRef.current
     if (!el || !editor) return
-    return editor.registerField(el, emitFromDom)
-  }, [editor, emitFromDom])
+    return editor.registerField(el, () => onEmitFromDom())
+  }, [editor])
 
   // Only synchronize DOM from model on mount or when external revision increments.
   // Never overwrite DOM while the user is typing so caret position never jumps.
   useLayoutEffect(() => {
     const el = elementRef.current
     if (!el) return
-    renderInlineNodesToElement(el, latestValueRef.current)
-    syncEmptyAttribute(el, latestValueRef.current)
+    syncDomFromModel(el)
   }, [revision])
 
   useEffect(() => {
@@ -164,7 +168,7 @@ export function InlineRichText({
         event.preventDefault()
         if (!multiline) return
         if (insertInlineBreakAtSelection(el)) {
-          emitFromDom()
+          onEmitFromDom()
         }
       }
     }
@@ -173,7 +177,7 @@ export function InlineRichText({
     return () => {
       el.removeEventListener('beforeinput', handleBeforeInput)
     }
-  }, [multiline, emitFromDom])
+  }, [multiline])
 
   const handleInput = (_event: FormEvent<HTMLElement>) => {
     if (isComposingRef.current) return
@@ -201,11 +205,7 @@ export function InlineRichText({
     }
 
     // Cmd/Ctrl + Z invokes text undo so Range-based mutations (bold/paste/link) revert cleanly
-    if (
-      (event.metaKey || event.ctrlKey) &&
-      !event.shiftKey &&
-      event.key.toLowerCase() === 'z'
-    ) {
+    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
       if (editor?.undoText()) {
         event.preventDefault()
       }
@@ -280,7 +280,7 @@ export function InlineRichText({
     if (JSON.stringify(linkified) !== JSON.stringify(parsed)) {
       renderInlineNodesToElement(el, linkified)
       syncEmptyAttribute(el, linkified)
-      onChangeRef.current(linkified)
+      onChange(linkified)
       return
     }
 

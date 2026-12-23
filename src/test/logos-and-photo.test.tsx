@@ -67,7 +67,9 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
     // First internship company bar now displays 字节跳动 logo
     const firstCompanyBar = paper.querySelector<HTMLElement>('.internship .company-bar')!
     expect(firstCompanyBar).not.toHaveClass('no-logo')
-    expect(firstCompanyBar.querySelector<HTMLImageElement>('img.company-logo')?.alt).toBe('字节跳动')
+    expect(firstCompanyBar.querySelector<HTMLImageElement>('img.company-logo')?.alt).toBe(
+      '字节跳动',
+    )
 
     // 4. Open modal via keyboard Space on personal project logo slot
     const douyinSlot = within(paper).getByRole('button', { name: /替换.*抖音.*Logo/ })
@@ -79,12 +81,14 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull()
     })
-    expect(
-      paper.querySelector<HTMLImageElement>('.personal-heading img.company-logo')?.alt,
-    ).toBe('GitHub')
+    expect(paper.querySelector<HTMLImageElement>('.personal-heading img.company-logo')?.alt).toBe(
+      'GitHub',
+    )
 
     // 5. Editing company name dynamically updates the sidebar Logo target dropdown label
-    const firstCompanyName = firstCompanyBar.querySelector<HTMLElement>('[data-field="company-name"]')!
+    const firstCompanyName = firstCompanyBar.querySelector<HTMLElement>(
+      '[data-field="company-name"]',
+    )!
     firstCompanyName.textContent = '蒸汽记忆科技有限公司'
     fireEvent.input(firstCompanyName)
 
@@ -136,9 +140,24 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
     expect(await within(dialog).findByText(/4 MB/)).toBeInTheDocument()
     expect(encodeImage).not.toHaveBeenCalled()
 
+    // Closing and reopening the modal resets search query and upload error state
+    const modalSearchInput = within(dialog).getByLabelText(/搜索公司/) as HTMLInputElement
+    await user.type(modalSearchInput, '不存在的查询')
+    expect(modalSearchInput.value).toBe('不存在的查询')
+    await user.click(within(dialog).getByRole('button', { name: '关闭' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    await user.click(screen.getByRole('button', { name: /选择 \/ 替换/ }))
+    const freshDialog = await screen.findByRole('dialog')
+    expect((within(freshDialog).getByLabelText(/搜索公司/) as HTMLInputElement).value).toBe('')
+    expect(within(freshDialog).queryByRole('alert')).toBeNull()
+    const freshFileInput = within(freshDialog).getByLabelText('上传自定义 Logo') as HTMLInputElement
+
     // 3. Accept valid PNG -> invokes encoder with maxSide=256 and applies custom logo
     const validLogo = makeFile('steam-memory.png', 'image/png', 50 * 1024)
-    fireEvent.change(fileInput, { target: { files: [validLogo] } })
+    fireEvent.change(freshFileInput, { target: { files: [validLogo] } })
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull()

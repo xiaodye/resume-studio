@@ -10,7 +10,7 @@ if (typeof window !== 'undefined') {
 afterEach(() => {
   cleanup()
   const queue = getToastQueue()
-  for (const toast of [...queue.visibleToasts]) {
+  for (const toast of Array.from(queue.visibleToasts)) {
     queue.close(toast.key)
   }
 })

@@ -8,7 +8,7 @@ import {
   ModalHeader,
 } from '@heroui/react'
 import { Search, Upload } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 
 import { BUILTIN_LOGOS, filterBuiltinLogos } from '@/assets/logo-catalog'
 import { type LogoAsset } from '@/domain/resume-schema'
@@ -40,25 +40,24 @@ export function LogoPickerModal({
     onSuccess: (dataUrl, file) => {
       const baseName = file.name.replace(/\.[^.]+$/, '') || targetLabel
       onSelectLogo({ type: 'custom', dataUrl, name: baseName })
-      onClose()
+      handleClose()
     },
   })
 
-  useEffect(() => {
-    if (isOpen) {
-      setQuery('')
-      upload.clearError()
-    }
-  }, [isOpen])
+  const handleClose = () => {
+    setQuery('')
+    upload.clearError()
+    onClose()
+  }
 
-  const filteredLogos = useMemo(() => filterBuiltinLogos(query), [query])
+  const filteredLogos = filterBuiltinLogos(query)
   const selectedBuiltinKey = currentLogo?.type === 'builtin' ? currentLogo.key : null
 
   return (
     <Modal
       isOpen={isOpen}
       onOpenChange={(open) => {
-        if (!open) onClose()
+        if (!open) handleClose()
       }}
       size="2xl"
       scrollBehavior="inside"
@@ -108,7 +107,8 @@ export function LogoPickerModal({
                     未找到匹配的公司 / 平台 Logo
                   </p>
                   <p className="m-0 mt-1 text-xs text-[#617180]">
-                    可尝试更换中英文关键词，或点击下方「上传自定义 Logo」上传本地 JPG / PNG / WebP 图片。
+                    可尝试更换中英文关键词，或点击下方「上传自定义 Logo」上传本地 JPG / PNG / WebP
+                    图片。
                   </p>
                 </div>
               ) : (
@@ -126,7 +126,7 @@ export function LogoPickerModal({
                             key: item.key,
                             name: item.name,
                           })
-                          onClose()
+                          handleClose()
                         }}
                         className={
                           isSelected
@@ -177,7 +177,7 @@ export function LogoPickerModal({
                 <span className="text-xs text-[#617180]">支持 JPG/PNG/WebP，4 MB 内</span>
               </div>
 
-              <Button size="sm" variant="flat" onPress={onClose}>
+              <Button size="sm" variant="flat" onPress={handleClose}>
                 关闭
               </Button>
             </ModalFooter>

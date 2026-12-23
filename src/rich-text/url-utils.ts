@@ -4,6 +4,7 @@ export interface UrlTextPart {
 }
 
 const BARE_URL_RE = /https?:\/\/[^\s<>"'，。；、！？：（）【】《》「」『』“”‘’]+/gi
+// oxlint-disable-next-line no-control-regex
 const INVALID_URL_CHARS_RE = /[\s\x00-\x1f<>"]/
 const MAILTO_VALID_RE = /^mailto:[^\s<>"]+@[^\s<>"]+\.[^\s<>"]+$/i
 const BARE_EMAIL_RE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/i
