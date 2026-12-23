@@ -23,6 +23,8 @@ export function LinkEditModal() {
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    const nativeEvent = event.nativeEvent as globalThis.KeyboardEvent
+    if (nativeEvent.isComposing || nativeEvent.keyCode === 229) return
     if (event.key === 'Enter') {
       event.preventDefault()
       handleSubmit()

@@ -239,13 +239,20 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     expect(reloadedContact.querySelector('a')).toBeNull()
     expect(reloadedContact.textContent).toContain('GitHub 主页')
 
-    // 8. Insert brand new link at collapsed caret position
+    // 8. Insert brand new link at collapsed caret position via Enter key (while ignoring IME Enter)
     placeCaret(reloadedContact.lastChild!, (reloadedContact.lastChild as Text).data.length)
     await user.click(screen.getByRole('button', { name: /插入 \/ 编辑链接/ }))
     const insertDialog = await screen.findByRole('dialog')
+    const insertUrlInput = within(insertDialog).getByLabelText('链接地址')
     await user.type(within(insertDialog).getByLabelText('显示文字'), '在线演示')
-    await user.type(within(insertDialog).getByLabelText('链接地址'), 'demo.example.com/app')
-    await user.click(within(insertDialog).getByRole('button', { name: '确定' }))
+    await user.type(insertUrlInput, 'demo.example.com/app')
+
+    // IME composition Enter must not submit prematurely
+    fireEvent.keyDown(insertUrlInput, { key: 'Enter', isComposing: true })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    // Regular Enter submits the latest draft
+    fireEvent.keyDown(insertUrlInput, { key: 'Enter' })
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull()
     })

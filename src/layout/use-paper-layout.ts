@@ -35,8 +35,9 @@ function applyPaperMetrics(prev: PaperLayoutMetrics, next: PaperLayoutMetrics): 
 
 export function usePaperLayout(resumeDoc: ResumeDocument, settings: LayoutSettings) {
   const [zoomMode, setZoomMode] = useState<ZoomMode>('fit')
-  const [paperEl, setPaperEl] = useState<HTMLElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
+  const paperElRef = useRef<HTMLElement | null>(null)
+  const observerRef = useRef<ResizeObserver | null>(null)
 
   const [paperMetrics, setPaperMetrics] = useState<PaperLayoutMetrics>(() =>
     calculatePaperLayout({
@@ -49,9 +50,26 @@ export function usePaperLayout(resumeDoc: ResumeDocument, settings: LayoutSettin
   )
 
   const onLayoutRecompute = useEffectEvent(() => {
-    const next = measurePaperLayout(paperEl, stageRef.current, settings.marginY, zoomMode)
+    const next = measurePaperLayout(
+      paperElRef.current,
+      stageRef.current,
+      settings.marginY,
+      zoomMode,
+    )
     setPaperMetrics((prev) => applyPaperMetrics(prev, next))
   })
+
+  const handlePaperElementChange = (el: HTMLElement | null) => {
+    const prev = paperElRef.current
+    if (prev === el) return
+    if (prev && observerRef.current) {
+      observerRef.current.unobserve(prev)
+    }
+    paperElRef.current = el
+    if (el && observerRef.current) {
+      observerRef.current.observe(el)
+    }
+  }
 
   // Mount-scoped @page style element lifecycle + reactive text update
   useEffect(() => {
@@ -77,7 +95,7 @@ export function usePaperLayout(resumeDoc: ResumeDocument, settings: LayoutSettin
     }
   }, [settings.marginX, settings.marginY])
 
-  // Paper-scoped ResizeObserver and window resize listener (no churn on edits)
+  // Mount-scoped ResizeObserver and window resize listener (no churn on edits)
   useEffect(() => {
     const handleResize = () => onLayoutRecompute()
     window.addEventListener('resize', handleResize)
@@ -85,29 +103,31 @@ export function usePaperLayout(resumeDoc: ResumeDocument, settings: LayoutSettin
     let observer: ResizeObserver | null = null
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(() => onLayoutRecompute())
+      observerRef.current = observer
       if (stageRef.current) observer.observe(stageRef.current)
-      if (paperEl) observer.observe(paperEl)
+      if (paperElRef.current) observer.observe(paperElRef.current)
     }
 
     return () => {
       window.removeEventListener('resize', handleResize)
       observer?.disconnect()
+      observerRef.current = null
     }
-  }, [paperEl])
+  }, [])
 
-  // Lightweight recomputation whenever paper element, document content, layout settings, or zoom changes
+  // Lightweight recomputation whenever document content, layout settings, or zoom changes
   useEffect(() => {
     void resumeDoc
     void settings
-    const next = measurePaperLayout(paperEl, stageRef.current, settings.marginY, zoomMode)
-    setPaperMetrics((prev) => applyPaperMetrics(prev, next))
-  }, [paperEl, resumeDoc, settings, zoomMode])
+    void zoomMode
+    onLayoutRecompute()
+  }, [resumeDoc, settings, zoomMode])
 
   return {
     zoomMode,
     setZoomMode,
     paperMetrics,
     stageRef,
-    handlePaperElementChange: setPaperEl,
+    handlePaperElementChange,
   }
 }

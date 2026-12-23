@@ -11,7 +11,6 @@
     ".tanstack/**",
     ".wrangler/**",
     ".cta.json",
-    "docs/**",
     "src/routeTree.gen.ts",
     "src/assets/logo-catalog.data.json",
     ".scratch/**",

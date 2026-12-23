@@ -111,6 +111,13 @@ function syncEmptyAttribute(el: HTMLElement, nodes: RichTextValue): void {
   }
 }
 
+function readAndSyncDom(el: HTMLElement): RichTextValue {
+  pruneObsoleteSentinels(el)
+  const parsed = parseElementToInlineNodes(el)
+  syncEmptyAttribute(el, parsed)
+  return parsed
+}
+
 export function InlineRichText({
   as = 'span',
   value,
@@ -126,17 +133,19 @@ export function InlineRichText({
   const editor = useEditorActions()
   const elementRef = useRef<HTMLElement | null>(null)
   const isComposingRef = useRef(false)
+  const onChangeRef = useRef(onChange)
+
+  useLayoutEffect(() => {
+    onChangeRef.current = onChange
+  }, [onChange])
 
   const emitFromDom = () => {
     const el = elementRef.current
     if (!el) return
-    pruneObsoleteSentinels(el)
-    const parsed = parseElementToInlineNodes(el)
-    syncEmptyAttribute(el, parsed)
-    onChange(parsed)
+    onChange(readAndSyncDom(el))
   }
 
-  const onEmitFromDom = useEffectEvent(() => {
+  const onBeforeInputEmit = useEffectEvent(() => {
     emitFromDom()
   })
 
@@ -148,7 +157,9 @@ export function InlineRichText({
   useEffect(() => {
     const el = elementRef.current
     if (!el || !editor) return
-    return editor.registerField(el, () => onEmitFromDom())
+    return editor.registerField(el, () => {
+      onChangeRef.current(readAndSyncDom(el))
+    })
   }, [editor])
 
   // Only synchronize DOM from model on mount or when external revision increments.
@@ -168,7 +179,7 @@ export function InlineRichText({
         event.preventDefault()
         if (!multiline) return
         if (insertInlineBreakAtSelection(el)) {
-          onEmitFromDom()
+          onBeforeInputEmit()
         }
       }
     }
