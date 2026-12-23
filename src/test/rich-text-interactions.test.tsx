@@ -117,9 +117,9 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     unmount()
 
     const reloaded = await renderFullApp({ storage })
-    const reloadedDetail = within(reloaded.getByRole('article', { name: '可编辑简历' })).getByLabelText(
-      '教育详情',
-    )
+    const reloadedDetail = within(
+      reloaded.getByRole('article', { name: '可编辑简历' }),
+    ).getByLabelText('教育详情')
     expect(reloadedDetail.querySelector('b')?.textContent).toBe('统计学')
   })
 
@@ -220,9 +220,9 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     unmount()
 
     const reloaded = await renderFullApp({ storage, onOpenExternalUrl, debounceMs: 10 })
-    const reloadedContact = within(reloaded.getByRole('article', { name: '可编辑简历' })).getByLabelText(
-      '联系方式',
-    )
+    const reloadedContact = within(
+      reloaded.getByRole('article', { name: '可编辑简历' }),
+    ).getByLabelText('联系方式')
     const reloadedAnchor = reloadedContact.querySelector('a')!
     expect(reloadedAnchor).not.toBeNull()
     expect(reloadedAnchor.getAttribute('href')).toBe('mailto:lin.mu@example.com')
@@ -341,14 +341,11 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     unmount()
 
     const reloaded = await renderFullApp({ storage })
-    const reloadedContact = within(reloaded.getByRole('article', { name: '可编辑简历' })).getByLabelText(
-      '联系方式',
-    )
+    const reloadedContact = within(
+      reloaded.getByRole('article', { name: '可编辑简历' }),
+    ).getByLabelText('联系方式')
     expect(
       Array.from(reloadedContact.querySelectorAll('a')).map((a) => a.getAttribute('href')),
-    ).toEqual([
-      'https://github.com/user/repo',
-      'https://en.wikipedia.org/wiki/React_(software)',
-    ])
+    ).toEqual(['https://github.com/user/repo', 'https://en.wikipedia.org/wiki/React_(software)'])
   })
 })

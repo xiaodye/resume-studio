@@ -1,8 +1,4 @@
-import {
-  type InlineNode,
-  type RichTextValue,
-  type TextInlineNode,
-} from '@/domain/resume-schema'
+import { type InlineNode, type RichTextValue, type TextInlineNode } from '@/domain/resume-schema'
 import {
   appendLinkTextNode,
   normalizeInlineNodes,

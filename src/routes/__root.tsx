@@ -1,10 +1,5 @@
 import { HeroUIProvider, ToastProvider } from '@heroui/react'
-import {
-  HeadContent,
-  Outlet,
-  Scripts,
-  createRootRouteWithContext,
-} from '@tanstack/react-router'
+import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from '@tanstack/react-router'
 
 import { type ImageEncoder } from '@/media/image-processor'
 import { type WorkspaceControllerOptions } from '@/store/workspace-store'

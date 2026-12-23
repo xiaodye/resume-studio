@@ -500,7 +500,8 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
         ...prev,
         workspace: updateActiveDocument(
           prev.workspace,
-          (currentDoc) => insertInternshipEntry(currentDoc, entry, doc.sections.internships.items.length),
+          (currentDoc) =>
+            insertInternshipEntry(currentDoc, entry, doc.sections.internships.items.length),
           timestamp,
         ),
         selection: applyExperienceSelection(prev.selection, 'internships', entry.id, firstProjId),
@@ -538,7 +539,8 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
         ...prev,
         workspace: updateActiveDocument(
           prev.workspace,
-          (currentDoc) => insertPersonalEntry(currentDoc, entry, doc.sections.personal.items.length),
+          (currentDoc) =>
+            insertPersonalEntry(currentDoc, entry, doc.sections.personal.items.length),
           timestamp,
         ),
         selection: applyExperienceSelection(prev.selection, 'personal', entry.id, firstProjId),
@@ -577,7 +579,13 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
       workspace: updateActiveDocument(
         prev.workspace,
         (currentDoc) =>
-          insertSubProject(currentDoc, targetExp.section, targetExp.entryId, newProject, insertIndex),
+          insertSubProject(
+            currentDoc,
+            targetExp.section,
+            targetExp.entryId,
+            newProject,
+            insertIndex,
+          ),
         timestamp,
       ),
       selection: applyExperienceSelection(
@@ -641,7 +649,12 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
         workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
         revision: prev.revision + 1,
         experienceUndoStack: prev.experienceUndoStack.slice(0, -1),
-        selection: applyExperienceSelection(prev.selection, top.section, top.entryId, top.project.id),
+        selection: applyExperienceSelection(
+          prev.selection,
+          top.section,
+          top.entryId,
+          top.project.id,
+        ),
         saveStatus: makeSavingStatus(timestamp),
       }))
       return true
@@ -701,7 +714,10 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     commitDocumentState((prev, timestamp) => ({
       ...prev,
       workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
-      bulletUndoStack: [...prev.bulletUndoStack, { host, bullet: removed.bullet, index: removed.index }],
+      bulletUndoStack: [
+        ...prev.bulletUndoStack,
+        { host, bullet: removed.bullet, index: removed.index },
+      ],
       selection: { ...prev.selection, bullet: null },
       saveStatus: makeSavingStatus(timestamp),
     }))
@@ -749,11 +765,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
   // --- Logo & portrait photo actions ---
 
-  const setExperienceLogo = (
-    section: ExperienceSectionKey,
-    entryId: string,
-    logo: LogoAsset,
-  ) => {
+  const setExperienceLogo = (section: ExperienceSectionKey, entryId: string, logo: LogoAsset) => {
     commitDocumentState((prev, timestamp) => ({
       ...prev,
       workspace: updateActiveDocument(

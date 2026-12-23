@@ -18,9 +18,7 @@ export interface ProjectRef {
   projectId: string
 }
 
-export type BulletHost =
-  | { kind: 'skills' }
-  | ({ kind: 'project' } & ProjectRef)
+export type BulletHost = { kind: 'skills' } | ({ kind: 'project' } & ProjectRef)
 
 export function isSameBulletHost(a: BulletHost | null, b: BulletHost | null): boolean {
   if (!a || !b || a.kind !== b.kind) return false
@@ -35,9 +33,7 @@ export function getExperienceItems(
   doc: ResumeDocument,
   sectionKey: ExperienceSectionKey,
 ): Array<InternshipEntry | PersonalProjectEntry> {
-  return sectionKey === 'internships'
-    ? doc.sections.internships.items
-    : doc.sections.personal.items
+  return sectionKey === 'internships' ? doc.sections.internships.items : doc.sections.personal.items
 }
 
 function insertAtIndex<T>(items: T[], item: T, index: number): T[] {
@@ -302,7 +298,10 @@ export function removeEducationEntry(doc: ResumeDocument, educationId: string) {
   const { nextItems, removed } = removeById(doc.sections.education.items, educationId)
   return {
     nextDoc: removed
-      ? { ...doc, sections: { ...doc.sections, education: { ...doc.sections.education, items: nextItems } } }
+      ? {
+          ...doc,
+          sections: { ...doc.sections, education: { ...doc.sections.education, items: nextItems } },
+        }
       : doc,
     removed,
   }
@@ -331,7 +330,10 @@ export function removeInternshipEntry(doc: ResumeDocument, internshipId: string)
     nextDoc: removed
       ? {
           ...doc,
-          sections: { ...doc.sections, internships: { ...doc.sections.internships, items: nextItems } },
+          sections: {
+            ...doc.sections,
+            internships: { ...doc.sections.internships, items: nextItems },
+          },
         }
       : doc,
     removed,
@@ -359,7 +361,10 @@ export function removePersonalEntry(doc: ResumeDocument, personalId: string) {
   const { nextItems, removed } = removeById(doc.sections.personal.items, personalId)
   return {
     nextDoc: removed
-      ? { ...doc, sections: { ...doc.sections, personal: { ...doc.sections.personal, items: nextItems } } }
+      ? {
+          ...doc,
+          sections: { ...doc.sections, personal: { ...doc.sections.personal, items: nextItems } },
+        }
       : doc,
     removed,
   }
@@ -458,10 +463,7 @@ export function setExperienceLogo(
   }))
 }
 
-export function setPortraitPhoto(
-  doc: ResumeDocument,
-  photoDataUrl: string | null,
-): ResumeDocument {
+export function setPortraitPhoto(doc: ResumeDocument, photoDataUrl: string | null): ResumeDocument {
   return {
     ...doc,
     header: {

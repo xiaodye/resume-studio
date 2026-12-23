@@ -2,17 +2,10 @@ import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { layoutSettingsSchema, workspaceStoreSchema } from '@/domain/resume-schema'
-import {
-  type StorageAdapter,
-  WORKSPACE_STORAGE_KEY,
-  createMemoryStorage,
-} from '@/store/storage'
+import { type StorageAdapter, WORKSPACE_STORAGE_KEY, createMemoryStorage } from '@/store/storage'
 import { renderFullApp as renderApp } from '@/test/render-app'
 
-async function renderFullApp(
-  storage: StorageAdapter = createMemoryStorage(),
-  debounceMs = 350,
-) {
+async function renderFullApp(storage: StorageAdapter = createMemoryStorage(), debounceMs = 350) {
   return renderApp({ storage, debounceMs })
 }
 
@@ -121,7 +114,11 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
 
     // 2. Regular Enter at end of multiline field inserts <br> + sentinel, then typing prunes sentinel automatically
     placeCaretAtEnd(detailEl)
-    const enterEvent = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    const enterEvent = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    })
     act(() => {
       detailEl.dispatchEvent(enterEvent)
     })
@@ -220,9 +217,7 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     const rawSaved = storage.getItem(WORKSPACE_STORAGE_KEY)
     expect(rawSaved).not.toBeNull()
     const parsedWorkspace = workspaceStoreSchema.parse(JSON.parse(rawSaved!))
-    expect(parsedWorkspace.draft.document.header.name).toEqual([
-      { type: 'text', text: '陆星河' },
-    ])
+    expect(parsedWorkspace.draft.document.header.name).toEqual([{ type: 'text', text: '陆星河' }])
     expect(parsedWorkspace.draft.document.sections.education.items[0]?.detail).toEqual([
       { type: 'text', text: 'GPA：3.9 / 4.0' },
       { type: 'break' },

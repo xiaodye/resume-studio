@@ -1,8 +1,5 @@
 import { type RichTextValue } from '@/domain/resume-schema'
-import {
-  renderInlineNodesToFragment,
-  resolveElementBoldState,
-} from '@/rich-text/inline-dom'
+import { renderInlineNodesToFragment, resolveElementBoldState } from '@/rich-text/inline-dom'
 import { applyAnchorAttributes, normalizeLinkUrl } from '@/rich-text/url-utils'
 
 export interface LinkSelectionInfo {
@@ -316,10 +313,7 @@ export function insertPastedNodesAtSelection(
   return null
 }
 
-export function inspectLinkAtSelection(
-  field: HTMLElement,
-  inputRange: Range,
-): LinkSelectionInfo {
+export function inspectLinkAtSelection(field: HTMLElement, inputRange: Range): LinkSelectionInfo {
   const range = inputRange.cloneRange()
   let existingLink = findMatchingAncestor<HTMLAnchorElement>(
     range.commonAncestorContainer,

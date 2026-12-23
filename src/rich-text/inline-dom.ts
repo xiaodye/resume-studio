@@ -1,11 +1,18 @@
-import {
-  type InlineNode,
-  type RichTextValue,
-  type TextInlineNode,
-} from '@/domain/resume-schema'
+import { type InlineNode, type RichTextValue, type TextInlineNode } from '@/domain/resume-schema'
 import { applyAnchorAttributes, normalizeLinkUrl } from '@/rich-text/url-utils'
 
-const BLOCK_TAG_NAMES = new Set(['DIV', 'P', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE'])
+const BLOCK_TAG_NAMES = new Set([
+  'DIV',
+  'P',
+  'LI',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'BLOCKQUOTE',
+])
 
 /**
  * Resolves explicit inline boldness from an element's style or semantic tag.

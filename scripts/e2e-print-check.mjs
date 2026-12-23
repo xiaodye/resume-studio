@@ -70,7 +70,8 @@ async function measureCompanyName(page, selector) {
   return page.$eval(selector, (el) => {
     const style = getComputedStyle(el)
     const rect = el.getBoundingClientRect()
-    const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.4
+    const lineHeight =
+      Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.4
     return { height: rect.height, lineHeight }
   })
 }
@@ -144,7 +145,11 @@ async function run() {
   process.once('SIGTERM', onSignal)
 
   try {
-    await waitForServer(url, () => logs, () => failureReason)
+    await waitForServer(
+      url,
+      () => logs,
+      () => failureReason,
+    )
 
     const executablePath = resolveChromeExecutable()
     browser = await chromium.launch({
@@ -185,11 +190,19 @@ async function run() {
     )
 
     // 3. Verify real-DOM zoom wrapper height sync (100% vs 125%)
-    const wrapHeightAt100 = await page.$eval('#paperWrap', (el) => el.getBoundingClientRect().height)
+    const wrapHeightAt100 = await page.$eval(
+      '#paperWrap',
+      (el) => el.getBoundingClientRect().height,
+    )
     await page.getByRole('button', { name: /预览缩放/ }).click()
     await page.getByRole('option', { name: '125%' }).click()
-    await page.waitForFunction(() => document.querySelector('#resume')?.style.transform === 'scale(1.25)')
-    const wrapHeightAt125 = await page.$eval('#paperWrap', (el) => el.getBoundingClientRect().height)
+    await page.waitForFunction(
+      () => document.querySelector('#resume')?.style.transform === 'scale(1.25)',
+    )
+    const wrapHeightAt125 = await page.$eval(
+      '#paperWrap',
+      (el) => el.getBoundingClientRect().height,
+    )
     const zoomRatio = wrapHeightAt125 / wrapHeightAt100
     assert.ok(
       Math.abs(zoomRatio - 1.25) < 0.03,
@@ -248,7 +261,9 @@ async function run() {
       const sectionTitle = document.querySelector('#resume .section-title')
       const link = document.querySelector('#resume a')
       const dialog = document.querySelector('[role="dialog"]')
-      const modalBackdrop = document.querySelector('[role="dialog"]')?.closest('[data-slot="wrapper"]')?.previousElementSibling
+      const modalBackdrop = document
+        .querySelector('[role="dialog"]')
+        ?.closest('[data-slot="wrapper"]')?.previousElementSibling
 
       return {
         topbarDisplay: displayOf('.workbench-topbar'),
@@ -262,9 +277,13 @@ async function run() {
         paperTransform: paperStyle.transform,
         paperBoxShadow: paperStyle.boxShadow,
         bodyPrintColorAdjust: bodyStyle.printColorAdjust || bodyStyle.webkitPrintColorAdjust,
-        selectedProjectOutline: selectedProject ? getComputedStyle(selectedProject).outlineStyle : 'missing',
+        selectedProjectOutline: selectedProject
+          ? getComputedStyle(selectedProject).outlineStyle
+          : 'missing',
         selectedLiOutline: selectedLi ? getComputedStyle(selectedLi).outlineStyle : 'missing',
-        sectionTitleBreakAfter: sectionTitle ? getComputedStyle(sectionTitle).breakAfter : 'missing',
+        sectionTitleBreakAfter: sectionTitle
+          ? getComputedStyle(sectionTitle).breakAfter
+          : 'missing',
         liBreakInside: selectedLi ? getComputedStyle(selectedLi).breakInside : 'missing',
         linkTextDecorationLine: link ? getComputedStyle(link).textDecorationLine : 'missing',
         linkColor: link ? getComputedStyle(link).color : 'missing',
@@ -274,29 +293,69 @@ async function run() {
 
     assert.equal(printAudit.topbarDisplay, 'none', 'Topbar must be hidden in print media')
     assert.equal(printAudit.asideDisplay, 'none', 'Sidebar must be hidden in print media')
-    assert.equal(printAudit.canvasToolbarDisplay, 'none', 'Canvas toolbar must be hidden in print media')
+    assert.equal(
+      printAudit.canvasToolbarDisplay,
+      'none',
+      'Canvas toolbar must be hidden in print media',
+    )
     assert.equal(printAudit.editHelpDisplay, 'none', 'Edit help must be hidden in print media')
-    assert.equal(printAudit.emptyPortraitDisplay, 'none', 'Empty portrait placeholder must be hidden in print media')
-    assert.equal(printAudit.modalDialogDisplay, 'none', 'Open HeroUI modal dialog must be hidden in print media')
+    assert.equal(
+      printAudit.emptyPortraitDisplay,
+      'none',
+      'Empty portrait placeholder must be hidden in print media',
+    )
+    assert.equal(
+      printAudit.modalDialogDisplay,
+      'none',
+      'Open HeroUI modal dialog must be hidden in print media',
+    )
     assert.ok(
       printAudit.modalBackdropDisplay === 'none' || printAudit.modalBackdropWidth === 0,
       `Open HeroUI modal backdrop must be hidden in print media: display=${printAudit.modalBackdropDisplay}, width=${printAudit.modalBackdropWidth}`,
     )
-    assert.equal(printAudit.paperTransform, 'none', 'Paper scale transform must be cleared in print media')
+    assert.equal(
+      printAudit.paperTransform,
+      'none',
+      'Paper scale transform must be cleared in print media',
+    )
     assert.equal(printAudit.paperBoxShadow, 'none', 'Paper shadow must be removed in print media')
-    assert.equal(printAudit.bodyPrintColorAdjust, 'exact', 'print-color-adjust: exact must be active')
-    assert.equal(printAudit.selectedProjectOutline, 'none', 'Selected project outline must be hidden in print media')
-    assert.equal(printAudit.selectedLiOutline, 'none', 'Selected bullet outline must be hidden in print media')
-    assert.equal(printAudit.sectionTitleBreakAfter, 'avoid', 'Section title must set break-after: avoid')
+    assert.equal(
+      printAudit.bodyPrintColorAdjust,
+      'exact',
+      'print-color-adjust: exact must be active',
+    )
+    assert.equal(
+      printAudit.selectedProjectOutline,
+      'none',
+      'Selected project outline must be hidden in print media',
+    )
+    assert.equal(
+      printAudit.selectedLiOutline,
+      'none',
+      'Selected bullet outline must be hidden in print media',
+    )
+    assert.equal(
+      printAudit.sectionTitleBreakAfter,
+      'avoid',
+      'Section title must set break-after: avoid',
+    )
     assert.equal(printAudit.liBreakInside, 'avoid', 'Bullet item must set break-inside: avoid')
     assert.ok(
       printAudit.linkTextDecorationLine?.includes('underline'),
       `Hyperlink underline missing in print: ${printAudit.linkTextDecorationLine}`,
     )
-    assert.equal(printAudit.linkColor, 'rgb(24, 62, 89)', 'Hyperlink must keep brand color in print media')
+    assert.equal(
+      printAudit.linkColor,
+      'rgb(24, 62, 89)',
+      'Hyperlink must keep brand color in print media',
+    )
     assert.ok(printAudit.pageRuleText.includes('@page'), 'Dynamic @page rule must exist')
 
-    console.log('E2E_PRINT_CHECK_PASSED', { zoomRatio: Number(zoomRatio.toFixed(3)), overflowStatus, ...printAudit })
+    console.log('E2E_PRINT_CHECK_PASSED', {
+      zoomRatio: Number(zoomRatio.toFixed(3)),
+      overflowStatus,
+      ...printAudit,
+    })
   } finally {
     process.removeListener('SIGINT', onSignal)
     process.removeListener('SIGTERM', onSignal)

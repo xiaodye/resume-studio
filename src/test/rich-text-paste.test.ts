@@ -40,7 +40,9 @@ describe('URL normalization and bare URL splitting', () => {
     ])
 
     expect(
-      splitTextWithUrls('Wiki: https://en.wikipedia.org/wiki/React_(software), see (https://example.com/a)!'),
+      splitTextWithUrls(
+        'Wiki: https://en.wikipedia.org/wiki/React_(software), see (https://example.com/a)!',
+      ),
     ).toEqual([
       { text: 'Wiki: ', href: null },
       {

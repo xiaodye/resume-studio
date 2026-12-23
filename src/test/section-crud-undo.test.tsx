@@ -38,13 +38,17 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
     const entriesAfterAdd = eduSection.querySelectorAll('.education-entry')
     expect(entriesAfterAdd.length).toBe(2)
 
-    const newSchoolField = entriesAfterAdd[0]!.querySelector<HTMLElement>('[data-field="school-name"]')!
+    const newSchoolField = entriesAfterAdd[0]!.querySelector<HTMLElement>(
+      '[data-field="school-name"]',
+    )!
     expect(document.activeElement).toBe(newSchoolField)
     expect(entriesAfterAdd[1]!.textContent).toContain('示例大学')
     expect(getSelectTrigger('选择教育经历')).toHaveTextContent(/新学校名称/)
 
     // Clicking the second entry on paper syncs the HeroUI Select
-    const originalSchool = entriesAfterAdd[1]!.querySelector<HTMLElement>('[data-field="school-name"]')!
+    const originalSchool = entriesAfterAdd[1]!.querySelector<HTMLElement>(
+      '[data-field="school-name"]',
+    )!
     await user.click(originalSchool)
     expect(getSelectTrigger('选择教育经历')).toHaveTextContent(/示例大学/)
 
@@ -99,7 +103,9 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
     const { storage, unmount } = await renderFullApp({ debounceMs: 10 })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
-    const internshipsSection = paper.querySelector<HTMLElement>('section[data-section="internships"]')!
+    const internshipsSection = paper.querySelector<HTMLElement>(
+      'section[data-section="internships"]',
+    )!
     const personalSection = paper.querySelector<HTMLElement>('section[data-section="personal"]')!
 
     // Click second internship on paper -> syncs HeroUI Select
@@ -199,7 +205,9 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const skillsSection = paper.querySelector<HTMLElement>('section[data-section="skills"]')!
-    const firstProject = paper.querySelector<HTMLElement>('.project[data-project="tencent-new-user"]')!
+    const firstProject = paper.querySelector<HTMLElement>(
+      '.project[data-project="tencent-new-user"]',
+    )!
 
     const deleteBulletBtn = screen.getByRole('button', { name: '删除当前要点' })
     const restoreBulletBtn = screen.getByRole('button', { name: '撤销删除要点' })
@@ -271,7 +279,9 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
 
     // Restore the deleted subproject -> restoreBullet re-enables and restores the bullet in place
     await user.click(screen.getByRole('button', { name: '撤销最近一次删除' }))
-    const restoredProject = paper.querySelector<HTMLElement>('.project[data-project="tencent-new-user"]')!
+    const restoredProject = paper.querySelector<HTMLElement>(
+      '.project[data-project="tencent-new-user"]',
+    )!
     expect(restoredProject).not.toBeNull()
     expect(restoreBulletBtn).toBeEnabled()
 
