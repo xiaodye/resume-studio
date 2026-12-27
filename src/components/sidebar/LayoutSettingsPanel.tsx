@@ -1,6 +1,13 @@
 import { Button, Slider } from '@heroui/react'
 import { Printer } from 'lucide-react'
 
+import {
+  CONTROL_BTN_CLASS,
+  SIDEBAR_HEADING_CLASS,
+  SIDEBAR_SECTION_CLASS,
+  UI_ICON_CLASS,
+  UI_ICON_STROKE,
+} from '@/components/sidebar/ui-classes'
 import { LAYOUT_SETTING_BOUNDS, type LayoutSettings } from '@/domain/resume-schema'
 
 interface SliderControlConfig {
@@ -62,24 +69,25 @@ export interface LayoutSettingsPanelProps {
 
 export function LayoutSettingsPanel({ settings, onUpdateSettings }: LayoutSettingsPanelProps) {
   return (
-    <section className="border-t border-[#d9e2e9] py-4" aria-labelledby="layout-settings-heading">
-      <h2 id="layout-settings-heading" className="m-0 mb-3 text-[15px] font-bold text-[#192c3c]">
+    <section className={SIDEBAR_SECTION_CLASS} aria-labelledby="layout-settings-heading">
+      <h2 id="layout-settings-heading" className={SIDEBAR_HEADING_CLASS}>
         排版设置
       </h2>
 
-      <div className="space-y-3.5">
+      <div className="space-y-3">
         {SLIDER_CONTROLS.map((ctrl) => {
           const currentValue = settings[ctrl.key]
           return (
             <div key={ctrl.key}>
-              <div className="mb-1 flex items-center justify-between text-xs text-[#192c3c]">
+              <div className="mb-1 flex items-center justify-between text-xs text-[var(--ui-ink-secondary)]">
                 <span>{ctrl.label}</span>
-                <span className="font-mono text-[#547184] tabular-nums">
+                <span className="font-mono text-[var(--ui-ink-muted)] tabular-nums">
                   {ctrl.formatValue(currentValue)}
                 </span>
               </div>
               <Slider
                 size="sm"
+                color="primary"
                 aria-label={ctrl.label}
                 minValue={ctrl.min}
                 maxValue={ctrl.max}
@@ -92,8 +100,9 @@ export function LayoutSettingsPanel({ settings, onUpdateSettings }: LayoutSettin
                   }
                 }}
                 classNames={{
-                  filler: 'bg-[#183e59]',
-                  thumb: 'bg-[#183e59] after:bg-[#183e59]',
+                  track: 'h-1 bg-[var(--ui-border-strong)]',
+                  filler: 'bg-[var(--ui-accent)]',
+                  thumb: 'size-3.5 bg-[var(--ui-accent)] after:bg-[var(--ui-accent)] shadow-none',
                 }}
               />
             </div>
@@ -101,31 +110,35 @@ export function LayoutSettingsPanel({ settings, onUpdateSettings }: LayoutSettin
         })}
       </div>
 
-      <div className="mt-4 space-y-2.5">
-        <div className="flex items-center justify-between text-xs text-[#192c3c]">
+      <div className="mt-4 space-y-2">
+        <div className="flex items-center justify-between text-xs text-[var(--ui-ink-secondary)]">
           <label htmlFor="brand-color-input">标题 / 岗位主色</label>
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] text-[#547184]">{settings.brandColor}</span>
+            <span className="font-mono text-xs text-[var(--ui-ink-muted)] tabular-nums">
+              {settings.brandColor}
+            </span>
             <input
               id="brand-color-input"
               type="color"
               value={settings.brandColor}
               onChange={(event) => onUpdateSettings({ brandColor: event.target.value })}
-              className="h-7 w-10 cursor-pointer rounded border border-[#c7d2dc] bg-white p-0.5"
+              className="ui-color-input"
             />
           </div>
         </div>
 
-        <div className="flex items-center justify-between text-xs text-[#192c3c]">
+        <div className="flex items-center justify-between text-xs text-[var(--ui-ink-secondary)]">
           <label htmlFor="accent-color-input">学校标签强调色</label>
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] text-[#547184]">{settings.accentColor}</span>
+            <span className="font-mono text-xs text-[var(--ui-ink-muted)] tabular-nums">
+              {settings.accentColor}
+            </span>
             <input
               id="accent-color-input"
               type="color"
               value={settings.accentColor}
               onChange={(event) => onUpdateSettings({ accentColor: event.target.value })}
-              className="h-7 w-10 cursor-pointer rounded border border-[#c7d2dc] bg-white p-0.5"
+              className="ui-color-input"
             />
           </div>
         </div>
@@ -140,19 +153,19 @@ export interface ExportPdfPanelProps {
 
 export function ExportPdfPanel({ onPrintPdf }: ExportPdfPanelProps) {
   return (
-    <section className="border-t border-[#d9e2e9] py-4" aria-labelledby="export-tools-heading">
-      <h2 id="export-tools-heading" className="m-0 mb-2 text-[15px] font-bold text-[#192c3c]">
+    <section className={SIDEBAR_SECTION_CLASS} aria-labelledby="export-tools-heading">
+      <h2 id="export-tools-heading" className={SIDEBAR_HEADING_CLASS}>
         保存与导出
       </h2>
-      <p className="m-0 mb-3 text-xs leading-relaxed text-[#617180]">
-        使用浏览器原生打印 / 系统另存为
-        PDF，零外部字体包袱，保留高清矢量文字、原版系统字体与可点击超链接。
+      <p className="m-0 mb-3 text-xs leading-relaxed text-[var(--ui-ink-muted)]">
+        通过浏览器原生打印另存为 PDF，保留矢量文字、系统字体与可点击超链接
       </p>
       <Button
         fullWidth
         size="sm"
-        className="bg-[#183e59] font-semibold text-white"
-        startContent={<Printer className="size-4" />}
+        variant="bordered"
+        className={CONTROL_BTN_CLASS}
+        startContent={<Printer className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
         onPress={onPrintPdf}
       >
         打印 / 系统另存为 PDF

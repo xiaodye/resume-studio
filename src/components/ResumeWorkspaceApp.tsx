@@ -1,21 +1,20 @@
-import { type ChipProps, Button, Chip } from '@heroui/react'
-import { useSelector } from '@tanstack/react-store'
-import {
-  AlertTriangle,
-  CheckCircle2,
-  FileText,
-  LoaderCircle,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Printer,
-} from 'lucide-react'
+import { Button } from '@heroui/react'
+import { AlertTriangle, LoaderCircle, PanelLeftClose, PanelLeftOpen, Printer } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
+import { useSelector } from '@tanstack/react-store'
 
 import { CanvasToolbar } from '@/components/CanvasToolbar'
 import { EditorSidebar } from '@/components/EditorSidebar'
 import { LinkEditModal } from '@/components/LinkEditModal'
 import { LogoPickerModal } from '@/components/LogoPickerModal'
 import { ResumePaper } from '@/components/ResumePaper'
+import {
+  CONTROL_BTN_CLASS,
+  PRIMARY_BTN_CLASS,
+  UI_ICON_CLASS,
+  UI_ICON_INHERIT_CLASS,
+  UI_ICON_STROKE,
+} from '@/components/sidebar/ui-classes'
 import { WorkspaceDataMenu } from '@/components/WorkspaceDataMenu'
 import { type ExperienceRef, buildLogoTargetOptions, toExperienceKey } from '@/domain/logo-targets'
 import { EditorProvider, useEditorUiState } from '@/editor/EditorContext'
@@ -41,15 +40,43 @@ export interface ResumeWorkspaceAppProps {
 
 const STATUS_PRESENTATION: Record<
   SaveStatusKind,
-  { color: ChipProps['color']; renderIcon: () => ReactNode }
+  { textClass: string; renderIndicator: () => ReactNode }
 > = {
-  idle: { color: 'default', renderIcon: () => <CheckCircle2 className="size-3.5" /> },
-  saving: {
-    color: 'primary',
-    renderIcon: () => <LoaderCircle className="size-3.5 animate-spin" />,
+  idle: {
+    textClass: 'text-[var(--ui-ink-muted)]',
+    renderIndicator: () => (
+      <span
+        aria-hidden="true"
+        className="size-1.5 shrink-0 rounded-full bg-[var(--ui-ink-muted)]/60"
+      />
+    ),
   },
-  saved: { color: 'success', renderIcon: () => <CheckCircle2 className="size-3.5" /> },
-  degraded: { color: 'warning', renderIcon: () => <AlertTriangle className="size-3.5" /> },
+  saving: {
+    textClass: 'text-[var(--ui-ink-secondary)]',
+    renderIndicator: () => (
+      <LoaderCircle
+        aria-hidden="true"
+        className="size-3.5 shrink-0 animate-spin text-[var(--ui-accent)]"
+        strokeWidth={UI_ICON_STROKE}
+      />
+    ),
+  },
+  saved: {
+    textClass: 'text-[var(--ui-ink-secondary)]',
+    renderIndicator: () => (
+      <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-[var(--ui-success)]" />
+    ),
+  },
+  degraded: {
+    textClass: 'text-[var(--ui-warning)]',
+    renderIndicator: () => (
+      <AlertTriangle
+        aria-hidden="true"
+        className="size-3.5 shrink-0 text-[var(--ui-warning)]"
+        strokeWidth={UI_ICON_STROKE}
+      />
+    ),
+  },
 }
 
 function EditorFeedbackToast() {
@@ -60,7 +87,7 @@ function EditorFeedbackToast() {
     <div
       role="alert"
       aria-live="polite"
-      className="no-print fixed bottom-6 left-1/2 z-50 max-w-[min(520px,90vw)] -translate-x-1/2 rounded-lg bg-[#183e59] px-5 py-2.5 text-sm font-medium text-white shadow-lg"
+      className="no-print fixed bottom-6 left-1/2 z-50 max-w-[min(520px,90vw)] -translate-x-1/2 rounded-lg bg-[var(--ui-ink)] px-4 py-2 text-xs font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.16)]"
     >
       {uiState.feedbackMessage}
     </div>
@@ -162,34 +189,37 @@ export function ResumeWorkspaceApp({
 
   return (
     <EditorProvider onUndoText={controller.undoText} onOpenExternalUrl={onOpenExternalUrl}>
-      <div className="workbench-shell min-h-screen bg-[#e9eef2] text-[#192c3c]">
-        <header className="workbench-topbar no-print sticky top-0 z-20 flex min-h-[72px] flex-wrap items-center justify-between gap-4 border-b border-[#d9e2e9] bg-white px-6 py-3">
-          <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-lg bg-[#183e59] text-white shadow-xs">
-              <FileText className="size-5" />
-            </div>
-            <div>
-              <h1 className="m-0 text-lg leading-tight font-bold text-[#192c3c]">
-                简历工坊 · Resume Studio
+      <div className="workbench-shell min-h-screen bg-[var(--ui-bg)] text-[var(--ui-ink)]">
+        <header className="workbench-topbar no-print sticky top-0 z-20 flex min-h-14 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-[var(--ui-border)] bg-[var(--ui-surface)] px-4 py-2 sm:gap-x-4 sm:px-6 lg:flex-nowrap">
+          <div className="order-1 flex items-center gap-2 sm:gap-3">
+            <span
+              aria-hidden="true"
+              className="grid size-8 shrink-0 place-items-center rounded-md bg-[var(--ui-accent)] text-sm font-medium text-white select-none"
+            >
+              简
+            </span>
+            <div className="flex items-baseline gap-2">
+              <h1 className="m-0 text-base leading-none font-medium text-[var(--ui-ink)]">
+                简历工坊
               </h1>
-              <p className="m-0 mt-0.5 text-xs text-[#667787]">
-                所见即所得 A4 简历工作台 · 点击纸面任意文字即可直接编辑
-              </p>
+              <span className="hidden text-xs font-normal text-[var(--ui-ink-muted)] sm:inline">
+                Resume Studio
+              </span>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="order-3 flex w-full items-center justify-between gap-3 border-t border-[var(--ui-border)] pt-2 lg:order-2 lg:ml-auto lg:w-auto lg:border-t-0 lg:pt-0 lg:pr-1">
             <Button
               size="sm"
               variant="bordered"
-              className="border-[#c6d2dc] bg-white font-semibold text-[#192c3c] lg:hidden"
+              className={`${CONTROL_BTN_CLASS} lg:hidden`}
               aria-expanded={mobileToolsOpen}
               aria-controls="editor-sidebar"
               startContent={
                 mobileToolsOpen ? (
-                  <PanelLeftClose className="size-3.5" />
+                  <PanelLeftClose className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />
                 ) : (
-                  <PanelLeftOpen className="size-3.5" />
+                  <PanelLeftOpen className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />
                 )
               }
               onPress={() => setMobileToolsOpen((open) => !open)}
@@ -197,17 +227,21 @@ export function ResumeWorkspaceApp({
               {mobileToolsOpen ? '收起排版与编辑工具' : '展开排版与编辑工具'}
             </Button>
 
-            <Chip
-              size="sm"
-              variant="flat"
-              color={statusPresentation.color}
-              startContent={statusPresentation.renderIcon()}
+            <div
               role="status"
               aria-live="polite"
+              className={`inline-flex items-center gap-2 text-xs ${statusPresentation.textClass}`}
             >
-              {saveStatus.message}
-            </Chip>
+              {statusPresentation.renderIndicator()}
+              <span className="truncate">{saveStatus.message}</span>
+            </div>
+          </div>
 
+          <div className="order-2 flex items-center gap-2 lg:order-3">
+            <span
+              aria-hidden="true"
+              className="mr-1 hidden h-4 w-px bg-[var(--ui-border)] lg:block"
+            />
             <WorkspaceDataMenu
               controller={controller}
               onDownloadFile={onDownloadFile}
@@ -217,8 +251,10 @@ export function ResumeWorkspaceApp({
 
             <Button
               size="sm"
-              className="bg-[#183e59] font-semibold text-white"
-              startContent={<Printer className="size-4" />}
+              className={`${PRIMARY_BTN_CLASS} px-2.5 sm:px-3`}
+              startContent={
+                <Printer className={UI_ICON_INHERIT_CLASS} strokeWidth={UI_ICON_STROKE} />
+              }
               onPress={handlePrintPdf}
             >
               导出 PDF / 打印
@@ -226,7 +262,7 @@ export function ResumeWorkspaceApp({
           </div>
         </header>
 
-        <div className="workbench-grid grid min-h-[calc(100vh-72px)] grid-cols-1 lg:grid-cols-[286px_minmax(0,1fr)]">
+        <div className="workbench-grid grid min-h-[calc(100vh-56px)] grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)]">
           <EditorSidebar
             document={resumeDoc}
             settings={settings}
@@ -247,10 +283,10 @@ export function ResumeWorkspaceApp({
             controller={controller}
           />
 
-          <main className="stage-area min-w-0 px-5 py-5">
+          <main className="stage-area min-w-0 px-4 py-4 sm:px-6 sm:py-6">
             <CanvasToolbar metrics={paperMetrics} zoomMode={zoomMode} onZoomChange={setZoomMode} />
 
-            <div ref={stageRef} id="stage" className="stage w-full overflow-x-auto pt-1.5 pb-8">
+            <div ref={stageRef} id="stage" className="stage w-full overflow-x-auto pt-0 pb-8">
               <div
                 id="paperWrap"
                 className="paper-wrap relative mx-auto"
@@ -279,9 +315,8 @@ export function ResumeWorkspaceApp({
               </div>
             </div>
 
-            <p className="edit-help no-print mx-auto mt-2 max-w-[900px] text-center text-xs text-[#667887]">
-              示例内容仅供结构参考，点击纸面任意字段即可直接修改；辅助选中线与空照片占位框不会出现在打印
-              PDF 中。
+            <p className="edit-help no-print mx-auto mt-2 max-w-[794px] text-center text-xs text-[var(--ui-ink-muted)]">
+              示例内容仅供结构参考，辅助选中线与空照片占位框不会出现在打印 PDF 中
             </p>
           </main>
         </div>
