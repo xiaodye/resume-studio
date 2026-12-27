@@ -23,6 +23,13 @@ import {
   serializeWorkspaceBackup,
   triggerJsonDownload,
 } from '@/backup/json-backup'
+import {
+  CONTROL_BTN_CLASS,
+  PRIMARY_BTN_CLASS,
+  UI_ICON_CLASS,
+  UI_ICON_INHERIT_CLASS,
+  UI_ICON_STROKE,
+} from '@/components/sidebar/ui-classes'
 import { type WorkspaceStoreData } from '@/domain/resume-schema'
 import { type WorkspaceController, getActiveSnapshot } from '@/store/workspace-store'
 
@@ -41,13 +48,13 @@ function BackupHintBanner({
   onExportBackup: () => void
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#d9e2e9] bg-[#f5f8fa] px-3 py-2.5">
-      <span className="text-xs text-[#526575]">{message}</span>
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] px-3 py-2">
+      <span className="text-xs text-[var(--ui-ink-secondary)]">{message}</span>
       <Button
         size="sm"
         variant="bordered"
-        className="border-[#c6d2dc] bg-white font-medium text-[#192c3c]"
-        startContent={<Download className="size-3.5" />}
+        className={CONTROL_BTN_CLASS}
+        startContent={<Download className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
         onPress={onExportBackup}
       >
         先导出 JSON 备份
@@ -98,7 +105,7 @@ export function WorkspaceDataMenu({
     } catch {
       addToast({
         title: '导入 JSON 备份失败',
-        description: '无法读取所选文件，请重试。',
+        description: '无法读取所选文件，请重试',
         color: 'danger',
       })
       return
@@ -128,13 +135,13 @@ export function WorkspaceDataMenu({
     if (persisted) {
       addToast({
         title: '已导入 JSON 备份',
-        description: `已恢复「${summary.name}」的简历内容与排版设置。`,
+        description: `已恢复「${summary.name}」的简历内容与排版设置`,
         color: 'success',
       })
     } else {
       addToast({
         title: '已导入备份，但未能写入本机存储',
-        description: '当前仅在会话内生效，请及时导出 JSON 备份。',
+        description: '当前仅在会话内生效，请及时导出 JSON 备份',
         color: 'warning',
       })
     }
@@ -149,13 +156,13 @@ export function WorkspaceDataMenu({
     if (persisted) {
       addToast({
         title: '已还原原始模板',
-        description: '简历内容已恢复为初始示例，当前排版设置已保留。',
+        description: '简历内容已恢复为初始示例，当前排版设置已保留',
         color: 'success',
       })
     } else {
       addToast({
         title: '已还原原始模板，但未能写入本机存储',
-        description: '当前仅在会话内生效，请检查浏览器存储空间。',
+        description: '当前仅在会话内生效，请检查浏览器存储空间',
         color: 'warning',
       })
     }
@@ -168,9 +175,9 @@ export function WorkspaceDataMenu({
           <Button
             size="sm"
             variant="bordered"
-            className="border-[#c6d2dc] bg-white font-semibold text-[#192c3c]"
-            startContent={<Database className="size-3.5" />}
-            endContent={<ChevronDown className="size-3.5" />}
+            className={`${CONTROL_BTN_CLASS} min-w-0 px-2.5 sm:px-3`}
+            startContent={<Database className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
+            endContent={<ChevronDown className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
           >
             数据
           </Button>
@@ -187,17 +194,25 @@ export function WorkspaceDataMenu({
             }
           }}
         >
-          <DropdownItem key="export" startContent={<Download className="size-4" />}>
+          <DropdownItem
+            key="export"
+            startContent={<Download className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
+          >
             导出 JSON 备份
           </DropdownItem>
-          <DropdownItem key="import" startContent={<Upload className="size-4" />}>
+          <DropdownItem
+            key="import"
+            startContent={<Upload className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
+          >
             导入 JSON 备份
           </DropdownItem>
           <DropdownItem
             key="reset"
             color="danger"
             className="text-danger"
-            startContent={<RotateCcw className="size-4" />}
+            startContent={
+              <RotateCcw className={UI_ICON_INHERIT_CLASS} strokeWidth={UI_ICON_STROKE} />
+            }
           >
             还原原始模板
           </DropdownItem>
@@ -225,25 +240,38 @@ export function WorkspaceDataMenu({
         <ModalContent>
           {() => (
             <>
-              <ModalHeader className="flex items-center gap-2 text-[#192c3c]">
-                <RotateCcw className="size-4 text-danger" />
+              <ModalHeader className="flex items-center gap-2 text-base font-medium text-[var(--ui-ink)]">
+                <RotateCcw
+                  className="size-4 shrink-0 text-[var(--ui-danger)]"
+                  strokeWidth={UI_ICON_STROKE}
+                />
                 <span>还原原始模板</span>
               </ModalHeader>
               <ModalBody className="gap-3">
-                <p className="m-0 text-sm leading-relaxed text-[#354858]">
+                <p className="m-0 text-sm leading-relaxed text-[var(--ui-ink-secondary)]">
                   确认后将把当前简历内容恢复为初始示例模板（证件照与自定义 Logo
-                  会一并清除），但会保留您当前的排版设置。
+                  会一并清除），当前排版设置会保留。
                 </p>
                 <BackupHintBanner
-                  message="此操作无法撤销，建议先导出 JSON 备份。"
+                  message="此操作无法撤销，建议先导出 JSON 备份"
                   onExportBackup={handleExportJsonBackup}
                 />
               </ModalBody>
-              <ModalFooter className="flex items-center justify-end gap-2">
-                <Button variant="bordered" size="sm" onPress={() => setIsResetModalOpen(false)}>
+              <ModalFooter className="flex items-center justify-end gap-2 border-t border-[var(--ui-border)]">
+                <Button
+                  variant="bordered"
+                  size="sm"
+                  className={CONTROL_BTN_CLASS}
+                  onPress={() => setIsResetModalOpen(false)}
+                >
                   取消
                 </Button>
-                <Button color="danger" size="sm" onPress={handleConfirmResetTemplate}>
+                <Button
+                  color="danger"
+                  size="sm"
+                  className="h-8 text-xs font-medium"
+                  onPress={handleConfirmResetTemplate}
+                >
                   确认还原
                 </Button>
               </ModalFooter>
@@ -264,42 +292,43 @@ export function WorkspaceDataMenu({
         <ModalContent>
           {() => (
             <>
-              <ModalHeader className="flex items-center gap-2 text-[#192c3c]">
-                <Upload className="size-4 text-[#183e59]" />
+              <ModalHeader className="flex items-center gap-2 text-base font-medium text-[var(--ui-ink)]">
+                <Upload className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />
                 <span>导入 JSON 备份</span>
               </ModalHeader>
               <ModalBody className="gap-3">
-                <p className="m-0 text-sm leading-relaxed text-[#354858]">
-                  即将用以下备份覆盖当前的简历内容与排版设置：
+                <p className="m-0 text-sm leading-relaxed text-[var(--ui-ink-secondary)]">
+                  即将用以下备份覆盖当前简历内容与排版设置：
                 </p>
                 {pendingImport ? (
-                  <div className="rounded-lg border border-[#d9e2e9] bg-[#f8fafc] px-3.5 py-2.5 text-sm text-[#192c3c]">
+                  <div className="rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] px-3 py-2 text-sm text-[var(--ui-ink)]">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-[#617180]">简历姓名</span>
-                      <span className="font-semibold">{pendingImport.summary.name}</span>
+                      <span className="text-xs text-[var(--ui-ink-muted)]">简历姓名</span>
+                      <span className="text-xs font-medium">{pendingImport.summary.name}</span>
                     </div>
-                    <div className="mt-1.5 flex items-center justify-between gap-2">
-                      <span className="text-xs text-[#617180]">更新时间</span>
-                      <span className="font-mono text-xs text-[#354858]">
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <span className="text-xs text-[var(--ui-ink-muted)]">更新时间</span>
+                      <span className="font-mono text-xs text-[var(--ui-ink-secondary)] tabular-nums">
                         {formatBackupUpdatedAt(pendingImport.summary.updatedAt)}
                       </span>
                     </div>
                   </div>
                 ) : null}
                 <BackupHintBanner
-                  message="覆盖操作无法撤销，建议先导出当前 JSON 备份。"
+                  message="覆盖操作无法撤销，建议先导出当前 JSON 备份"
                   onExportBackup={handleExportJsonBackup}
                 />
               </ModalBody>
-              <ModalFooter className="flex items-center justify-end gap-2">
-                <Button variant="bordered" size="sm" onPress={() => setPendingImport(null)}>
+              <ModalFooter className="flex items-center justify-end gap-2 border-t border-[var(--ui-border)]">
+                <Button
+                  variant="bordered"
+                  size="sm"
+                  className={CONTROL_BTN_CLASS}
+                  onPress={() => setPendingImport(null)}
+                >
                   取消
                 </Button>
-                <Button
-                  size="sm"
-                  className="bg-[#183e59] font-semibold text-white"
-                  onPress={handleConfirmImportBackup}
-                >
+                <Button size="sm" className={PRIMARY_BTN_CLASS} onPress={handleConfirmImportBackup}>
                   确认导入
                 </Button>
               </ModalFooter>

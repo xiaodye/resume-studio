@@ -5,6 +5,16 @@ import { type MouseEvent } from 'react'
 import { ExportPdfPanel, LayoutSettingsPanel } from '@/components/sidebar/LayoutSettingsPanel'
 import { LogoPanel, PortraitPhotoPanel } from '@/components/sidebar/MediaPanels'
 import { extractSingleKey } from '@/components/sidebar/select-utils'
+import {
+  CONTROL_BTN_CLASS,
+  DANGER_BTN_CLASS,
+  SIDEBAR_HEADING_CLASS,
+  SIDEBAR_SECTION_CLASS,
+  SIDEBAR_SELECT_CLASS_NAMES,
+  UI_ICON_CLASS,
+  UI_ICON_INHERIT_CLASS,
+  UI_ICON_STROKE,
+} from '@/components/sidebar/ui-classes'
 import { findExperienceEntry, findSubProject, getBulletsForHost } from '@/domain/document-mutations'
 import { type ExperienceRef, type LogoTargetOption } from '@/domain/logo-targets'
 import { type LayoutSettings, type ResumeDocument } from '@/domain/resume-schema'
@@ -46,12 +56,12 @@ function summarizeText(text: string, maxLen = 48): string {
 
 function getSelectedBulletSummary(doc: ResumeDocument, selection: WorkspaceSelection): string {
   if (!selection.bullet) {
-    return '点击项目或技能中的一条要点，即可新增或单独删除。'
+    return '点击项目或技能中的要点即可新增或删除'
   }
   const list = getBulletsForHost(doc, selection.bullet.host)
   const index = list.findIndex((item) => item.id === selection.bullet!.bulletId)
   if (index === -1) {
-    return '点击项目或技能中的一条要点，即可新增或单独删除。'
+    return '点击项目或技能中的要点即可新增或删除'
   }
   const text = richTextToPlainText(list[index]!.content)
   return `已选第 ${index + 1} 条：${summarizeText(text)}`
@@ -123,16 +133,11 @@ export function EditorSidebar({
     <aside
       id="editor-sidebar"
       aria-label="编辑工具栏"
-      className={`no-print ${mobileToolsOpen ? 'block' : 'hidden'} border-r border-[#d9e2e9] bg-white px-5 py-5 lg:sticky lg:top-[72px] lg:block lg:h-[calc(100vh-72px)] lg:overflow-y-auto`}
+      className={`no-print ${mobileToolsOpen ? 'block' : 'hidden'} border-r border-[var(--ui-border)] bg-[var(--ui-surface)] px-4 py-4 lg:sticky lg:top-14 lg:block lg:h-[calc(100vh-56px)] lg:overflow-y-auto`}
     >
-      <p className="m-0 mb-4 text-sm leading-relaxed text-[#526575]">
-        直接点击右侧 A4
-        纸面上的任意文字即可修改；选中文字可加粗或加链接，点击任意经历或要点可快速增删与撤销。
-      </p>
-
       {/* 1. 要点编辑 */}
-      <section className="border-t border-[#d9e2e9] py-4" aria-labelledby="bullet-tools-heading">
-        <h2 id="bullet-tools-heading" className="m-0 mb-3 text-[15px] font-bold text-[#192c3c]">
+      <section className={SIDEBAR_SECTION_CLASS} aria-labelledby="bullet-tools-heading">
+        <h2 id="bullet-tools-heading" className={SIDEBAR_HEADING_CLASS}>
           要点编辑
         </h2>
 
@@ -140,19 +145,18 @@ export function EditorSidebar({
           <Button
             size="sm"
             variant="bordered"
-            className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
-            startContent={<Plus className="size-3.5" />}
+            className={CONTROL_BTN_CLASS}
+            startContent={<Plus className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
             isDisabled={!selection.bulletHost}
             onPress={controller.addBullet}
           >
-            ＋ 新增要点
+            新增要点
           </Button>
           <Button
             size="sm"
             variant="bordered"
-            color="danger"
-            className="border-[#d3dde5] bg-white font-semibold"
-            startContent={<Trash2 className="size-3.5" />}
+            className={DANGER_BTN_CLASS}
+            startContent={<Trash2 className={UI_ICON_INHERIT_CLASS} strokeWidth={UI_ICON_STROKE} />}
             isDisabled={!selection.bullet}
             onPress={controller.deleteSelectedBullet}
           >
@@ -162,7 +166,7 @@ export function EditorSidebar({
 
         <p
           aria-live="polite"
-          className="m-0 mt-2.5 mb-2 text-xs leading-relaxed break-words text-[#667787]"
+          className="m-0 mt-2 mb-3 text-xs leading-relaxed break-words text-[var(--ui-ink-muted)]"
         >
           {selectedBulletSummary}
         </p>
@@ -171,12 +175,12 @@ export function EditorSidebar({
           fullWidth
           size="sm"
           variant="bordered"
-          className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
-          startContent={<RotateCcw className="size-3.5" />}
+          className={CONTROL_BTN_CLASS}
+          startContent={<RotateCcw className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
           isDisabled={!undoFlags.bulletUndoStatus.canRestore}
           title={
             undoFlags.bulletUndoStatus.blockedByDeletedProject
-              ? '对应的项目已删除，请先恢复项目，再恢复要点。'
+              ? '对应的项目已删除，请先恢复项目再恢复要点'
               : undefined
           }
           onPress={controller.restoreDeletedBullet}
@@ -185,15 +189,15 @@ export function EditorSidebar({
         </Button>
 
         {undoFlags.bulletUndoStatus.blockedByDeletedProject ? (
-          <p className="m-0 mt-1.5 text-xs leading-relaxed text-[#a15a26]">
-            对应的项目已删除，请先恢复项目，再恢复要点。
+          <p className="m-0 mt-2 text-xs leading-relaxed text-[var(--ui-warning)]">
+            对应的项目已删除，请先恢复项目再恢复要点
           </p>
         ) : null}
       </section>
 
       {/* 2. 教育经历 */}
-      <section className="border-t border-[#d9e2e9] py-4" aria-labelledby="education-tools-heading">
-        <h2 id="education-tools-heading" className="m-0 mb-3 text-[15px] font-bold text-[#192c3c]">
+      <section className={SIDEBAR_SECTION_CLASS} aria-labelledby="education-tools-heading">
+        <h2 id="education-tools-heading" className={SIDEBAR_HEADING_CLASS}>
           教育经历
         </h2>
 
@@ -201,10 +205,11 @@ export function EditorSidebar({
           size="sm"
           variant="bordered"
           label="选择学校 / 学历"
-          labelPlacement="outside"
+          labelPlacement="outside-top"
           aria-label="选择教育经历"
           placeholder="暂无教育经历"
-          className="mb-2.5"
+          className="mb-3"
+          classNames={SIDEBAR_SELECT_CLASS_NAMES}
           isDisabled={educationItems.length === 0}
           selectedKeys={selection.educationId ? new Set([selection.educationId]) : new Set()}
           onSelectionChange={(keys) => {
@@ -227,16 +232,17 @@ export function EditorSidebar({
           <Button
             size="sm"
             variant="bordered"
-            className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
+            className={CONTROL_BTN_CLASS}
+            startContent={<Plus className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
             onPress={controller.addEducationEntry}
           >
-            ＋ 增加教育经历
+            增加教育经历
           </Button>
           <Button
             size="sm"
             variant="bordered"
-            color="danger"
-            className="border-[#d3dde5] bg-white font-semibold"
+            className={DANGER_BTN_CLASS}
+            startContent={<Trash2 className={UI_ICON_INHERIT_CLASS} strokeWidth={UI_ICON_STROKE} />}
             isDisabled={!selection.educationId}
             onPress={controller.deleteSelectedEducation}
           >
@@ -244,16 +250,16 @@ export function EditorSidebar({
           </Button>
         </div>
 
-        <p className="m-0 mt-2 mb-2 text-xs leading-relaxed text-[#617180]">
-          新增经历放在所选学校前，建议由近到远排列；学校标签可直接清空隐藏。
+        <p className="m-0 mt-2 mb-3 text-xs leading-relaxed text-[var(--ui-ink-muted)]">
+          新增经历插在所选学校前，学校标签清空即隐藏
         </p>
 
         <Button
           fullWidth
           size="sm"
           variant="bordered"
-          className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
-          startContent={<RotateCcw className="size-3.5" />}
+          className={CONTROL_BTN_CLASS}
+          startContent={<RotateCcw className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
           isDisabled={!undoFlags.canUndoEducation}
           onPress={controller.restoreDeletedEducation}
         >
@@ -262,11 +268,8 @@ export function EditorSidebar({
       </section>
 
       {/* 3. 经历管理 */}
-      <section
-        className="border-t border-[#d9e2e9] py-4"
-        aria-labelledby="experience-tools-heading"
-      >
-        <h2 id="experience-tools-heading" className="m-0 mb-3 text-[15px] font-bold text-[#192c3c]">
+      <section className={SIDEBAR_SECTION_CLASS} aria-labelledby="experience-tools-heading">
+        <h2 id="experience-tools-heading" className={SIDEBAR_HEADING_CLASS}>
           经历管理
         </h2>
 
@@ -274,10 +277,11 @@ export function EditorSidebar({
           size="sm"
           variant="bordered"
           label="实习经历"
-          labelPlacement="outside"
+          labelPlacement="outside-top"
           aria-label="选择实习经历"
           placeholder="暂无实习经历"
-          className="mb-2.5"
+          className="mb-3"
+          classNames={SIDEBAR_SELECT_CLASS_NAMES}
           isDisabled={internshipItems.length === 0}
           selectedKeys={selection.internshipId ? new Set([selection.internshipId]) : new Set()}
           onSelectionChange={(keys) => {
@@ -300,16 +304,17 @@ export function EditorSidebar({
           <Button
             size="sm"
             variant="bordered"
-            className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
+            className={CONTROL_BTN_CLASS}
+            startContent={<Plus className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
             onPress={controller.addInternshipEntry}
           >
-            ＋ 增加实习经历
+            增加实习经历
           </Button>
           <Button
             size="sm"
             variant="bordered"
-            color="danger"
-            className="border-[#d3dde5] bg-white font-semibold"
+            className={DANGER_BTN_CLASS}
+            startContent={<Trash2 className={UI_ICON_INHERIT_CLASS} strokeWidth={UI_ICON_STROKE} />}
             isDisabled={!selection.internshipId}
             onPress={controller.deleteSelectedInternship}
           >
@@ -321,10 +326,11 @@ export function EditorSidebar({
           size="sm"
           variant="bordered"
           label="项目经历"
-          labelPlacement="outside"
+          labelPlacement="outside-top"
           aria-label="选择项目经历"
           placeholder="暂无项目经历"
-          className="mt-4 mb-2.5"
+          className="mt-4 mb-3"
+          classNames={SIDEBAR_SELECT_CLASS_NAMES}
           isDisabled={personalItems.length === 0}
           selectedKeys={selection.personalId ? new Set([selection.personalId]) : new Set()}
           onSelectionChange={(keys) => {
@@ -342,16 +348,17 @@ export function EditorSidebar({
           <Button
             size="sm"
             variant="bordered"
-            className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
+            className={CONTROL_BTN_CLASS}
+            startContent={<Plus className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
             onPress={controller.addPersonalEntry}
           >
-            ＋ 增加项目经历
+            增加项目经历
           </Button>
           <Button
             size="sm"
             variant="bordered"
-            color="danger"
-            className="border-[#d3dde5] bg-white font-semibold"
+            className={DANGER_BTN_CLASS}
+            startContent={<Trash2 className={UI_ICON_INHERIT_CLASS} strokeWidth={UI_ICON_STROKE} />}
             isDisabled={!selection.personalId}
             onPress={controller.deleteSelectedPersonal}
           >
@@ -363,8 +370,8 @@ export function EditorSidebar({
           fullWidth
           size="sm"
           variant="bordered"
-          className="mt-3 border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
-          startContent={<RotateCcw className="size-3.5" />}
+          className={`mt-3 ${CONTROL_BTN_CLASS}`}
+          startContent={<RotateCcw className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
           isDisabled={!undoFlags.canUndoExperience}
           onPress={controller.restoreDeletedExperience}
         >
@@ -387,12 +394,12 @@ export function EditorSidebar({
       <LayoutSettingsPanel settings={settings} onUpdateSettings={controller.updateLayoutSettings} />
 
       {/* 6. 文字与子项目 */}
-      <section className="border-t border-[#d9e2e9] py-4" aria-labelledby="text-tools-heading">
-        <h2 id="text-tools-heading" className="m-0 mb-2 text-[15px] font-bold text-[#192c3c]">
+      <section className={SIDEBAR_SECTION_CLASS} aria-labelledby="text-tools-heading">
+        <h2 id="text-tools-heading" className={SIDEBAR_HEADING_CLASS}>
           文字与子项目
         </h2>
 
-        <p className="m-0 mb-3 text-xs leading-relaxed break-words text-[#667787]">
+        <p className="m-0 mb-3 text-xs leading-relaxed break-words text-[var(--ui-ink-muted)]">
           {activeContentSummary}
         </p>
 
@@ -400,8 +407,8 @@ export function EditorSidebar({
           <Button
             size="sm"
             variant="bordered"
-            className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
-            startContent={<Bold className="size-4" />}
+            className={CONTROL_BTN_CLASS}
+            startContent={<Bold className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
             onMouseDown={preservePaperSelection}
             onPress={() => editor?.toggleBoldSelection()}
           >
@@ -410,8 +417,8 @@ export function EditorSidebar({
           <Button
             size="sm"
             variant="bordered"
-            className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
-            startContent={<Undo2 className="size-4" />}
+            className={CONTROL_BTN_CLASS}
+            startContent={<Undo2 className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
             isDisabled={!undoFlags.canUndoText}
             onMouseDown={preservePaperSelection}
             onPress={controller.undoText}
@@ -425,8 +432,8 @@ export function EditorSidebar({
             fullWidth
             size="sm"
             variant="bordered"
-            className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
-            startContent={<Link2 className="size-4" />}
+            className={CONTROL_BTN_CLASS}
+            startContent={<Link2 className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
             onMouseDown={preservePaperSelection}
             onPress={() => editor?.openLinkModal()}
           >
@@ -436,18 +443,19 @@ export function EditorSidebar({
             fullWidth
             size="sm"
             variant="bordered"
-            className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
+            className={CONTROL_BTN_CLASS}
+            startContent={<Plus className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
             isDisabled={isSkillsHost || !selection.activeExperience}
             onPress={controller.addSubProject}
           >
-            ＋ 增加当前经历的子项目
+            增加当前经历的子项目
           </Button>
           <Button
             fullWidth
             size="sm"
             variant="bordered"
-            color="danger"
-            className="border-[#d3dde5] bg-white font-semibold"
+            className={DANGER_BTN_CLASS}
+            startContent={<Trash2 className={UI_ICON_INHERIT_CLASS} strokeWidth={UI_ICON_STROKE} />}
             isDisabled={isSkillsHost || !selection.activeProject}
             onPress={controller.deleteSelectedSubProject}
           >
@@ -455,9 +463,24 @@ export function EditorSidebar({
           </Button>
         </div>
 
-        <p className="m-0 mt-3 text-xs leading-relaxed text-[#617180]">
-          快捷键：⌘ / Ctrl + B 切换加粗；按住 ⌘ / Ctrl + 点击可打开纸面超链接。
-        </p>
+        <div className="mt-3 space-y-1 text-xs text-[var(--ui-ink-muted)]">
+          <p className="m-0 flex flex-wrap items-center gap-1">
+            <kbd className="ui-kbd">⌘</kbd>
+            <span>/</span>
+            <kbd className="ui-kbd">Ctrl</kbd>
+            <span>+</span>
+            <kbd className="ui-kbd">B</kbd>
+            <span>切换加粗</span>
+          </p>
+          <p className="m-0 flex flex-wrap items-center gap-1">
+            <kbd className="ui-kbd">⌘</kbd>
+            <span>/</span>
+            <kbd className="ui-kbd">Ctrl</kbd>
+            <span>+</span>
+            <kbd className="ui-kbd">点击</kbd>
+            <span>打开纸面链接</span>
+          </p>
+        </div>
       </section>
 
       {/* 7. 照片 */}

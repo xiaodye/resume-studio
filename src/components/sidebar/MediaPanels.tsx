@@ -1,8 +1,19 @@
 import { Button, Select, SelectItem, Switch } from '@heroui/react'
-import { ImagePlus, Trash2 } from 'lucide-react'
+import { ImagePlus, Images, Trash2 } from 'lucide-react'
 
 import { resolveLogoImage } from '@/assets/logo-catalog'
 import { extractSingleKey } from '@/components/sidebar/select-utils'
+import {
+  CONTROL_BTN_CLASS,
+  DANGER_BTN_CLASS,
+  SIDEBAR_HEADING_CLASS,
+  SIDEBAR_HINT_CLASS,
+  SIDEBAR_SECTION_CLASS,
+  SIDEBAR_SELECT_CLASS_NAMES,
+  UI_ICON_CLASS,
+  UI_ICON_INHERIT_CLASS,
+  UI_ICON_STROKE,
+} from '@/components/sidebar/ui-classes'
 import { type ExperienceRef, type LogoTargetOption } from '@/domain/logo-targets'
 import { type LayoutSettings } from '@/domain/resume-schema'
 import { type ImageEncoder, PORTRAIT_MAX_SIDE } from '@/media/image-processor'
@@ -28,8 +39,8 @@ export function LogoPanel({
   const hasActiveLogo = activeOption ? resolveLogoImage(activeOption.logo) !== null : false
 
   return (
-    <section className="border-t border-[#d9e2e9] py-4" aria-labelledby="logo-tools-heading">
-      <h2 id="logo-tools-heading" className="m-0 mb-3 text-[15px] font-bold text-[#192c3c]">
+    <section className={SIDEBAR_SECTION_CLASS} aria-labelledby="logo-tools-heading">
+      <h2 id="logo-tools-heading" className={SIDEBAR_HEADING_CLASS}>
         公司 / 平台 Logo
       </h2>
 
@@ -37,10 +48,11 @@ export function LogoPanel({
         size="sm"
         variant="bordered"
         label="修改位置"
-        labelPlacement="outside"
+        labelPlacement="outside-top"
         aria-label="选择 Logo 所在公司或平台"
         placeholder="暂无可配置 Logo 的经历"
-        className="mb-2.5"
+        className="mb-3"
+        classNames={SIDEBAR_SELECT_CLASS_NAMES}
         isDisabled={options.length === 0}
         selectedKeys={activeOption ? new Set([activeOption.compositeKey]) : new Set()}
         onSelectionChange={(keys) => {
@@ -57,7 +69,8 @@ export function LogoPanel({
         <Button
           size="sm"
           variant="bordered"
-          className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
+          className={CONTROL_BTN_CLASS}
+          startContent={<Images className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
           isDisabled={!activeOption}
           onPress={() => {
             if (activeOption) {
@@ -70,8 +83,8 @@ export function LogoPanel({
         <Button
           size="sm"
           variant="bordered"
-          color="danger"
-          className="border-[#d3dde5] bg-white font-semibold"
+          className={DANGER_BTN_CLASS}
+          startContent={<Trash2 className={UI_ICON_INHERIT_CLASS} strokeWidth={UI_ICON_STROKE} />}
           isDisabled={!activeOption || !hasActiveLogo}
           onPress={() => {
             if (activeOption) {
@@ -83,9 +96,7 @@ export function LogoPanel({
         </Button>
       </div>
 
-      <p className="m-0 mt-2 text-xs leading-relaxed text-[#617180]">
-        支持搜索 34 家主流公司与平台，也可点击纸面 Logo 槽直接替换或上传本地图片。
-      </p>
+      <p className={SIDEBAR_HINT_CLASS}>内置 34 家公司与平台，也可点击纸面 Logo 槽替换或上传图片</p>
     </section>
   )
 }
@@ -112,8 +123,8 @@ export function PortraitPhotoPanel({
   })
 
   return (
-    <section className="border-t border-[#d9e2e9] py-4" aria-labelledby="photo-tools-heading">
-      <h2 id="photo-tools-heading" className="m-0 mb-3 text-[15px] font-bold text-[#192c3c]">
+    <section className={SIDEBAR_SECTION_CLASS} aria-labelledby="photo-tools-heading">
+      <h2 id="photo-tools-heading" className={SIDEBAR_HEADING_CLASS}>
         照片
       </h2>
 
@@ -130,8 +141,8 @@ export function PortraitPhotoPanel({
         <Button
           size="sm"
           variant="bordered"
-          className="border-[#d3dde5] bg-white font-semibold text-[#192c3c]"
-          startContent={<ImagePlus className="size-3.5" />}
+          className={CONTROL_BTN_CLASS}
+          startContent={<ImagePlus className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
           isLoading={upload.isProcessing}
           onPress={upload.openFilePicker}
         >
@@ -140,9 +151,8 @@ export function PortraitPhotoPanel({
         <Button
           size="sm"
           variant="bordered"
-          color="danger"
-          className="border-[#d3dde5] bg-white font-semibold"
-          startContent={<Trash2 className="size-3.5" />}
+          className={DANGER_BTN_CLASS}
+          startContent={<Trash2 className={UI_ICON_INHERIT_CLASS} strokeWidth={UI_ICON_STROKE} />}
           isDisabled={!photoDataUrl}
           onPress={() => {
             upload.clearError()
@@ -154,20 +164,23 @@ export function PortraitPhotoPanel({
       </div>
 
       <div className="mt-3">
-        <Switch size="sm" isSelected={settings.showPhoto} onValueChange={onSetShowPhoto}>
-          <span className="text-sm text-[#192c3c]">显示证件照</span>
+        <Switch
+          size="sm"
+          color="primary"
+          isSelected={settings.showPhoto}
+          onValueChange={onSetShowPhoto}
+        >
+          <span className="text-xs font-medium text-[var(--ui-ink)]">显示证件照</span>
         </Switch>
       </div>
 
       {upload.error ? (
-        <p role="alert" className="m-0 mt-2 text-xs font-medium text-[#a8442f]">
+        <p role="alert" className="m-0 mt-2 text-xs font-medium text-[var(--ui-danger)]">
           {upload.error}
         </p>
       ) : null}
 
-      <p className="m-0 mt-2 text-xs leading-relaxed text-[#617180]">
-        默认不含个人照片。上传 JPG/PNG/WebP 后仅在本机浏览器处理，不上传服务器。
-      </p>
+      <p className={SIDEBAR_HINT_CLASS}>默认隐藏证件照，JPG / PNG / WebP 仅在本机浏览器处理</p>
     </section>
   )
 }
