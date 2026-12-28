@@ -9,7 +9,7 @@ export const Route = createFileRoute('/')({
 })
 
 function DashboardRouteComponent() {
-  const { repository } = Route.useRouteContext()
+  const { repository, onDownloadFile } = Route.useRouteContext()
   const activeRepository = repository ?? getDefaultBrowserResumeRepository()
-  return <ResumeDashboardPage repository={activeRepository} />
+  return <ResumeDashboardPage repository={activeRepository} onDownloadFile={onDownloadFile} />
 }

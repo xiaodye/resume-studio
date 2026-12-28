@@ -38,6 +38,18 @@ export function createDuplicateResumeTitle(sourceTitle: string): string {
   return `${base} (副本)`
 }
 
+export function createNextUntitledResumeTitle(existingTitles: Iterable<string>): string {
+  const taken = new Set(Array.from(existingTitles, (title) => title.trim()))
+  if (!taken.has(DEFAULT_UNTITLED_RESUME_TITLE)) {
+    return DEFAULT_UNTITLED_RESUME_TITLE
+  }
+  let index = 2
+  while (taken.has(`${DEFAULT_UNTITLED_RESUME_TITLE} ${index}`)) {
+    index += 1
+  }
+  return `${DEFAULT_UNTITLED_RESUME_TITLE} ${index}`
+}
+
 export function toResumeSummary(record: ResumeRecord): ResumeSummary {
   return {
     id: record.id,

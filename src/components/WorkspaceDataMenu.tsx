@@ -23,6 +23,7 @@ import {
   serializeWorkspaceBackup,
   triggerJsonDownload,
 } from '@/backup/json-backup'
+import { BackupHintBanner } from '@/components/BackupHintBanner'
 import {
   CONTROL_BTN_CLASS,
   PRIMARY_BTN_CLASS,
@@ -38,29 +39,6 @@ export interface WorkspaceDataMenuProps {
   onDownloadFile?: (filename: string, content: string) => void
   onWorkspaceReplaced: () => void
   onBlurActiveElement: () => void
-}
-
-function BackupHintBanner({
-  message,
-  onExportBackup,
-}: {
-  message: string
-  onExportBackup: () => void
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] px-3 py-2">
-      <span className="text-xs text-[var(--ui-ink-secondary)]">{message}</span>
-      <Button
-        size="sm"
-        variant="bordered"
-        className={CONTROL_BTN_CLASS}
-        startContent={<Download className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
-        onPress={onExportBackup}
-      >
-        先导出 JSON 备份
-      </Button>
-    </div>
-  )
 }
 
 export function WorkspaceDataMenu({
