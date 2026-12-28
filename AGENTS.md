@@ -1,9 +1,22 @@
-## Agent skills
+# AGENTS.md
 
-### Issue tracker
+## Git 与 PR 规范
 
-Issues and specs are tracked as local markdown files under `.scratch/<feature-slug>/`. See `docs/agents/issue-tracker.md`.
+- **分支开发**：始终从最新 `main` 切出独立分支进行修改，通过 PR 合入 `main`；禁止直接在 `main` 分支修改或提交代码。
+- **仅创建 PR，等待审查**：推送分支并创建 PR 后即停止，交由用户审查并决定合并时机；仅在用户明确指示自动合并时才执行合并。
+- **中文 PR 说明**：PR 标题与正文使用中文，必须清晰写明三项内容：
+  1. **改了什么**：本次改动的核心范围与结果；
+  2. **为什么改**：背后的问题、需求或设计权衡；
+  3. **如何验证**：实际执行的检查命令、测试结果或人工验证步骤。
+- **提 PR 前验证**：确保 CI 校验全部通过（`pnpm lint`、`pnpm format:check`、`pnpm typecheck`、`pnpm test`、`pnpm build`）；涉及 A4 排版、打印样式或页面视觉改动时，额外运行 `pnpm test:e2e`。
 
-### Domain docs
+## 工程约束（配置未明说的约定）
 
-Single-context layout (`GLOSSARY.md` and `docs/adr/` at the repo root). See `docs/agents/domain.md`.
+- **React Compiler（Oxc）**：项目已启用自动编译优化，直接编写符合 React 规则的代码即可，无需手写 `useMemo`、`useCallback`、`React.memo`。
+- **A4 纸面与打印隔离**：工作台非打印控件统一添加 `no-print` 类；保持 `body` 使用系统原生字体渲染（不启用 `antialiased` 字体平滑，避免 macOS 苹方字重变细）。
+- **测试接缝**：优先通过完整应用挂载接缝验证外部可观察行为（参考现有集成测试），避免针对内部状态或私有实现编写脆弱单测。
+
+## 文档指针
+
+- **规格与任务切片**：创建、读取、更新 `.scratch/<feature-slug>/` 下的规格书或本地 issue 时，先读 `docs/agents/issue-tracker.md`。
+- **领域术语与架构决策**：探索代码、命名概念、新增或可能违背既有决策时，按 `docs/agents/domain.md` 查阅根目录 `GLOSSARY.md` 与 `docs/adr/`（不存在则静默跳过）。
