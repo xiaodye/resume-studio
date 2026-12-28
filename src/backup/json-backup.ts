@@ -1,5 +1,6 @@
 import {
   type ResumeDocument,
+  type ResumeRecord,
   type WorkspaceStoreData,
   workspaceStoreSchema,
 } from '@/domain/resume-schema'
@@ -137,4 +138,25 @@ export function triggerJsonDownload(filename: string, content: string): void {
   setTimeout(() => {
     URL.revokeObjectURL(url)
   }, 1000)
+}
+
+export function exportResumeRecordBackup(
+  record: ResumeRecord,
+  onDownloadFile?: (filename: string, content: string) => void,
+): string {
+  const filename = buildBackupFilename(record.document)
+  const content = serializeWorkspaceBackup({
+    schemaVersion: 1,
+    draft: {
+      document: record.document,
+      settings: record.settings,
+      updatedAt: record.updatedAt,
+    },
+  })
+  if (onDownloadFile) {
+    onDownloadFile(filename, content)
+  } else {
+    triggerJsonDownload(filename, content)
+  }
+  return filename
 }

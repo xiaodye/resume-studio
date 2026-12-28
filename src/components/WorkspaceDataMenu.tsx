@@ -16,13 +16,12 @@ import { type ChangeEvent, useRef, useState } from 'react'
 
 import {
   type WorkspaceBackupSummary,
-  buildBackupFilename,
+  exportResumeRecordBackup,
   formatBackupUpdatedAt,
   parseWorkspaceBackupJson,
   readTextFile,
-  serializeWorkspaceBackup,
-  triggerJsonDownload,
 } from '@/backup/json-backup'
+import { BackupHintBanner } from '@/components/BackupHintBanner'
 import {
   CONTROL_BTN_CLASS,
   PRIMARY_BTN_CLASS,
@@ -31,36 +30,13 @@ import {
   UI_ICON_STROKE,
 } from '@/components/sidebar/ui-classes'
 import { type WorkspaceStoreData } from '@/domain/resume-schema'
-import { type WorkspaceController, toWorkspaceStoreData } from '@/store/workspace-store'
+import { type WorkspaceController } from '@/store/workspace-store'
 
 export interface WorkspaceDataMenuProps {
   controller: WorkspaceController
   onDownloadFile?: (filename: string, content: string) => void
   onWorkspaceReplaced: () => void
   onBlurActiveElement: () => void
-}
-
-function BackupHintBanner({
-  message,
-  onExportBackup,
-}: {
-  message: string
-  onExportBackup: () => void
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] px-3 py-2">
-      <span className="text-xs text-[var(--ui-ink-secondary)]">{message}</span>
-      <Button
-        size="sm"
-        variant="bordered"
-        className={CONTROL_BTN_CLASS}
-        startContent={<Download className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
-        onPress={onExportBackup}
-      >
-        先导出 JSON 备份
-      </Button>
-    </div>
-  )
 }
 
 export function WorkspaceDataMenu({
@@ -79,14 +55,7 @@ export function WorkspaceDataMenu({
   const handleExportJsonBackup = async () => {
     onBlurActiveElement()
     await controller.flush()
-    const currentRecord = controller.store.state.record
-    const filename = buildBackupFilename(currentRecord.document)
-    const content = serializeWorkspaceBackup(toWorkspaceStoreData(currentRecord))
-    if (onDownloadFile) {
-      onDownloadFile(filename, content)
-    } else {
-      triggerJsonDownload(filename, content)
-    }
+    const filename = exportResumeRecordBackup(controller.store.state.record, onDownloadFile)
     addToast({
       title: '已导出 JSON 备份',
       description: filename,
