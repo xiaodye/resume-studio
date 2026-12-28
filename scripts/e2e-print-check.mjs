@@ -161,6 +161,44 @@ async function run() {
     await page.goto(url, { waitUntil: 'networkidle' })
     const defaultResumeLink = page.getByRole('link', { name: /默认示例简历/ })
     await defaultResumeLink.waitFor({ state: 'visible' })
+
+    // 0. Verify dashboard live read-only A4 thumbnail rendering, aspect ratio, zero editability, and @page isolation
+    const dashboardAudit = await page.evaluate(() => {
+      const thumbPaper = document.querySelector('.resume-paper.read-only')
+      const thumbContainer = thumbPaper?.closest('[aria-hidden="true"]')
+      const rect = thumbContainer?.getBoundingClientRect()
+      return {
+        hasReadOnlyPaper: Boolean(thumbPaper),
+        editableCount: document.querySelectorAll('[contenteditable="true"]').length,
+        hasPageRule: document.getElementById('page-rule') !== null,
+        hasHorizontalOverflow: document.documentElement.scrollWidth > window.innerWidth,
+        thumbWidth: rect?.width ?? 0,
+        thumbHeight: rect?.height ?? 0,
+      }
+    })
+    assert.equal(dashboardAudit.hasReadOnlyPaper, true, 'Dashboard must render read-only A4 paper')
+    assert.equal(
+      dashboardAudit.editableCount,
+      0,
+      'Dashboard thumbnails must not contain contenteditable elements',
+    )
+    assert.equal(
+      dashboardAudit.hasPageRule,
+      false,
+      'Dashboard must not inject editor @page style rule',
+    )
+    assert.equal(
+      dashboardAudit.hasHorizontalOverflow,
+      false,
+      'Dashboard thumbnail grid must not cause horizontal page overflow',
+    )
+    const expectedA4Ratio = 210 / 297
+    const actualThumbRatio = dashboardAudit.thumbWidth / dashboardAudit.thumbHeight
+    assert.ok(
+      Math.abs(actualThumbRatio - expectedA4Ratio) < 0.03,
+      `Dashboard thumbnail aspect ratio drift: got ${actualThumbRatio}, expected ${expectedA4Ratio}`,
+    )
+
     await defaultResumeLink.click()
     await page.waitForSelector('#resume')
 
