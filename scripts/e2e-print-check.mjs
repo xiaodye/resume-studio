@@ -331,8 +331,15 @@ async function run() {
         .querySelector('[role="dialog"]')
         ?.closest('[data-slot="wrapper"]')?.previousElementSibling
 
+      const backBtn = document.querySelector('button[aria-label="返回管理页"]')
+      const titleEditBtn = document.querySelector('button[aria-label^="编辑简历标题"]')
+      const switcherBtn = document.querySelector('button[aria-label="切换简历"]')
+
       return {
         topbarDisplay: displayOf('.workbench-topbar'),
+        backBtnWidth: backBtn ? backBtn.getBoundingClientRect().width : -1,
+        titleEditBtnWidth: titleEditBtn ? titleEditBtn.getBoundingClientRect().width : -1,
+        switcherBtnWidth: switcherBtn ? switcherBtn.getBoundingClientRect().width : -1,
         asideDisplay: displayOf('aside'),
         canvasToolbarDisplay: displayOf('.canvas-toolbar'),
         editHelpDisplay: displayOf('.edit-help'),
@@ -358,6 +365,17 @@ async function run() {
     })
 
     assert.equal(printAudit.topbarDisplay, 'none', 'Topbar must be hidden in print media')
+    assert.equal(printAudit.backBtnWidth, 0, 'Back button must be hidden in print media')
+    assert.equal(
+      printAudit.titleEditBtnWidth,
+      0,
+      'Inline title button must be hidden in print media',
+    )
+    assert.equal(
+      printAudit.switcherBtnWidth,
+      0,
+      'Resume switcher button must be hidden in print media',
+    )
     assert.equal(printAudit.asideDisplay, 'none', 'Sidebar must be hidden in print media')
     assert.equal(
       printAudit.canvasToolbarDisplay,

@@ -11,6 +11,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { useSelector } from '@tanstack/react-store'
 
 import { CanvasToolbar } from '@/components/CanvasToolbar'
+import { EditorResumeHeaderControls } from '@/components/EditorResumeHeaderControls'
 import { EditorSidebar } from '@/components/EditorSidebar'
 import { LinkEditModal } from '@/components/LinkEditModal'
 import { LogoPickerModal } from '@/components/LogoPickerModal'
@@ -42,6 +43,7 @@ export interface ResumeWorkspaceAppProps {
   debounceMs?: number
   now?: () => string
   onNavigateBack?: () => void
+  onNavigateToResume?: (resumeId: string) => void
   onOpenExternalUrl?: (url: string) => void
   encodeImage?: ImageEncoder
   onPrint?: () => void
@@ -110,6 +112,7 @@ export function ResumeWorkspaceApp({
   debounceMs,
   now,
   onNavigateBack,
+  onNavigateToResume,
   onOpenExternalUrl,
   encodeImage,
   onPrint,
@@ -183,6 +186,12 @@ export function ResumeWorkspaceApp({
     onNavigateBack?.()
   }
 
+  const handleSwitchResume = async (targetId: string) => {
+    blurActiveElement()
+    await controller.flush()
+    onNavigateToResume?.(targetId)
+  }
+
   const handlePrintPdf = () => {
     blurActiveElement()
     void controller.flush()
@@ -231,14 +240,13 @@ export function ResumeWorkspaceApp({
             >
               简
             </span>
-            <div className="flex min-w-0 items-baseline gap-2">
-              <h1 className="m-0 truncate text-base leading-none font-medium text-[var(--ui-ink)]">
-                {record.title}
-              </h1>
-              <span className="hidden shrink-0 text-xs font-normal text-[var(--ui-ink-muted)] sm:inline">
-                简历工坊
-              </span>
-            </div>
+            <EditorResumeHeaderControls
+              currentResumeId={record.id}
+              title={record.title}
+              repository={repository}
+              onRenameTitle={controller.renameTitle}
+              onSwitchResume={handleSwitchResume}
+            />
           </div>
 
           <div className="order-3 flex w-full items-center justify-between gap-3 border-t border-[var(--ui-border)] pt-2 lg:order-2 lg:ml-auto lg:w-auto lg:border-t-0 lg:pt-0 lg:pr-1">
