@@ -114,6 +114,10 @@ export interface BulletUndoStatus {
   blockedByDeletedProject: boolean
 }
 
+export type RenameTitleResult =
+  | { ok: true; title: string; changed: boolean; persisted: boolean }
+  | { ok: false; error: string }
+
 const MAX_TEXT_UNDO_DEPTH = 50
 const DEFAULT_SAVE_FAILED_MESSAGE = '浏览器存储空间不足或不可用，更改暂未写入本机，请及时导出备份'
 
@@ -868,15 +872,13 @@ export function createWorkspaceController(options: WorkspaceControllerOptions) {
     return persistNow()
   }
 
-  const renameTitle = async (
-    rawTitle: string,
-  ): Promise<{ ok: true; title: string; changed: boolean } | { ok: false; error: string }> => {
+  const renameTitle = async (rawTitle: string): Promise<RenameTitleResult> => {
     const normalized = normalizeResumeTitle(rawTitle)
     if (!normalized) {
       return { ok: false, error: '简历标题不能为空' }
     }
     if (normalized === store.state.record.title) {
-      return { ok: true, title: normalized, changed: false }
+      return { ok: true, title: normalized, changed: false, persisted: true }
     }
 
     const timestamp = now()
@@ -890,8 +892,8 @@ export function createWorkspaceController(options: WorkspaceControllerOptions) {
       },
       saveStatus: makeSavingStatus(timestamp),
     }))
-    await persistNow()
-    return { ok: true, title: normalized, changed: true }
+    const persisted = await persistNow()
+    return { ok: true, title: normalized, changed: true, persisted }
   }
 
   const flush = (): Promise<boolean> => {

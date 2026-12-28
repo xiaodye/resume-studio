@@ -127,8 +127,9 @@ describe('Multi-Resume Management - Slice 04 Editor Inline Rename and Quick Swit
     const paperA = await screen.findByRole('article', { name: '可编辑简历' })
     expect(within(paperA).getByLabelText('姓名').textContent).toBe('甲方姓名')
 
-    // Populate text, education, experience, and bullet undo stacks on Resume A
+    // Populate text, education, experience, and bullet undo stacks + toggle a layout setting on Resume A
     setEditableText(within(paperA).getByLabelText('姓名'), '甲方姓名-防抖窗口内修改')
+    await user.click(screen.getByRole('switch', { name: /显示证件照/ }))
     await user.click(screen.getByRole('button', { name: '删除教育经历' }))
     const firstBullet = paperA.querySelector('ul > li[contenteditable="true"]') as HTMLElement
     fireEvent.focus(firstBullet)
@@ -141,13 +142,15 @@ describe('Multi-Resume Management - Slice 04 Editor Inline Rename and Quick Swit
     expect(screen.getByRole('button', { name: '撤销最近一次删除' })).toBeEnabled()
     expect(screen.getByRole('button', { name: '撤销删除要点' })).toBeEnabled()
 
-    // Open quick switcher dropdown -> verify ordering (A before B) and current indicator
+    // Open quick switcher dropdown -> verify ordering (A before B), formatted timestamps, and current indicator
     await user.click(screen.getByRole('button', { name: '切换简历' }))
     const menuItems = await screen.findAllByRole('menuitem')
     expect(menuItems).toHaveLength(2)
     expect(menuItems[0]!.textContent).toContain('A 简历 · 通用版')
+    expect(menuItems[0]!.textContent).toContain('2026-12-27')
     expect(menuItems[0]!.textContent).toContain('当前')
     expect(menuItems[1]!.textContent).toContain('B 简历 · AI 专项')
+    expect(menuItems[1]!.textContent).toContain('2026-12-26')
 
     // Switch to Resume B
     await user.click(menuItems[1]!)
@@ -159,13 +162,15 @@ describe('Multi-Resume Management - Slice 04 Editor Inline Rename and Quick Swit
       'B 简历 · AI 专项',
     )
 
-    // All undo stacks MUST be completely reset on Resume B (no cross-resume undo leakage)
+    // All undo stacks and bullet/layout state MUST be completely isolated on Resume B
     expect(screen.getByRole('button', { name: '撤销文字' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '撤销删除教育经历' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '撤销最近一次删除' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '撤销删除要点' })).toBeDisabled()
+    expect(screen.getByRole('switch', { name: /显示证件照/ })).not.toBeChecked()
+    expect(paperB.querySelectorAll('ul > li.selected')).toHaveLength(0)
 
-    // Switch back to Resume A -> the edit made within the 5000ms debounce window was flushed & preserved!
+    // Switch back to Resume A -> both text and layout edits made within the 5000ms debounce window were flushed & preserved!
     await user.click(screen.getByRole('button', { name: '切换简历' }))
     await user.click(await screen.findByRole('menuitem', { name: /A 简历 · 通用版/ }))
 
@@ -174,5 +179,6 @@ describe('Multi-Resume Management - Slice 04 Editor Inline Rename and Quick Swit
     expect(within(paperAReloaded).getByLabelText('姓名').textContent).toBe(
       '甲方姓名-防抖窗口内修改',
     )
+    expect(screen.getByRole('switch', { name: /显示证件照/ })).toBeChecked()
   })
 })

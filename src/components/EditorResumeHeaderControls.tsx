@@ -11,18 +11,26 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 
 import { formatBackupUpdatedAt } from '@/backup/json-backup'
 import { CONTROL_BTN_CLASS, UI_ICON_CLASS, UI_ICON_STROKE } from '@/components/sidebar/ui-classes'
-import { normalizeResumeTitle, toResumeSummary } from '@/domain/resume-record'
+import { toResumeSummary } from '@/domain/resume-record'
 import { type ResumeSummary } from '@/domain/resume-schema'
 import { type ResumeRepository } from '@/store/resume-repository'
+import { type RenameTitleResult } from '@/store/workspace-store'
 
 export interface EditorResumeHeaderControlsProps {
   currentResumeId: string
   title: string
   repository: ResumeRepository
-  onRenameTitle: (
-    nextTitle: string,
-  ) => Promise<{ ok: true; title: string; changed: boolean } | { ok: false; error: string }>
+  onRenameTitle: (nextTitle: string) => Promise<RenameTitleResult>
   onSwitchResume: (targetId: string) => Promise<void>
+}
+
+async function fetchResumeSummaries(repository: ResumeRepository): Promise<ResumeSummary[] | null> {
+  try {
+    const records = await repository.list()
+    return records.map(toResumeSummary)
+  } catch {
+    return null
+  }
 }
 
 export function EditorResumeHeaderControls({
@@ -39,23 +47,16 @@ export function EditorResumeHeaderControls({
   const skipBlurCommitRef = useRef(false)
 
   const refreshSummaries = async () => {
-    try {
-      const records = await repository.list()
-      setSummaries(records.map(toResumeSummary))
-    } catch {
-      // Keep previous list on transient failure
-    }
+    const next = await fetchResumeSummaries(repository)
+    if (next) setSummaries(next)
   }
 
   useEffect(() => {
     let active = true
     const load = async () => {
-      try {
-        const records = await repository.list()
-        if (!active) return
-        setSummaries(records.map(toResumeSummary))
-      } catch {
-        // Ignore transient list errors on initial mount
+      const next = await fetchResumeSummaries(repository)
+      if (active && next) {
+        setSummaries(next)
       }
     }
     void load()
@@ -81,24 +82,10 @@ export function EditorResumeHeaderControls({
   }
 
   const commitEditingTitle = async () => {
-    const normalized = normalizeResumeTitle(draftTitle)
+    const pendingTitle = draftTitle
     setIsEditingTitle(false)
 
-    if (!normalized) {
-      setDraftTitle(title)
-      addToast({
-        title: '简历标题不能为空',
-        description: '已恢复原标题',
-        color: 'warning',
-      })
-      return
-    }
-
-    if (normalized === title) {
-      return
-    }
-
-    const result = await onRenameTitle(normalized)
+    const result = await onRenameTitle(pendingTitle)
     if (!result.ok) {
       setDraftTitle(title)
       addToast({
@@ -111,11 +98,19 @@ export function EditorResumeHeaderControls({
 
     if (result.changed) {
       await refreshSummaries()
-      addToast({
-        title: '已重命名简历',
-        description: result.title,
-        color: 'success',
-      })
+      if (result.persisted) {
+        addToast({
+          title: '已重命名简历',
+          description: result.title,
+          color: 'success',
+        })
+      } else {
+        addToast({
+          title: '已重命名，但未能写入本机存储',
+          description: '当前仅在会话内生效，请及时导出 JSON 备份',
+          color: 'warning',
+        })
+      }
     }
   }
 
