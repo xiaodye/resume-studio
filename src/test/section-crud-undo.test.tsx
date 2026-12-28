@@ -3,9 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { createDefaultWorkspaceData } from '@/domain/default-template'
-import { createMemoryStorage } from '@/store/storage'
+import { createDefaultResumeRecord } from '@/domain/resume-record'
+import { createMemoryResumeRepository } from '@/store/resume-repository'
 import { createWorkspaceController } from '@/store/workspace-store'
-import { renderFullApp } from '@/test/render-app'
+import { renderEditorApp } from '@/test/render-app'
 
 function getSelectTrigger(label: string): HTMLElement {
   // HeroUI Select renders a trigger button with aria-label and an internal hidden native select
@@ -26,7 +27,7 @@ async function chooseHeroSelectOption(
 describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', () => {
   it('manages education entries with HeroUI Select bidirectional sync, insert-before with focus, in-place undo, empty section hiding, and badge clearing', async () => {
     const user = userEvent.setup()
-    const { storage, unmount } = await renderFullApp({ debounceMs: 10 })
+    const { repository, unmount } = await renderEditorApp({ debounceMs: 10 })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const eduSection = paper.querySelector<HTMLElement>('section[data-section="education"]')!
@@ -93,14 +94,14 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
     })
     unmount()
 
-    await renderFullApp({ storage })
+    await renderEditorApp({ repository })
     const reloadedPaper = screen.getByRole('article', { name: '可编辑简历' })
     expect(reloadedPaper.querySelectorAll('.education-entry').length).toBe(2)
   })
 
   it('manages internships, personal projects, and subprojects with bidirectional HeroUI Select sync, last-subproject recovery, LIFO undo, and reload persistence', async () => {
     const user = userEvent.setup()
-    const { storage, unmount } = await renderFullApp({ debounceMs: 10 })
+    const { repository, unmount } = await renderEditorApp({ debounceMs: 10 })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const internshipsSection = paper.querySelector<HTMLElement>(
@@ -193,7 +194,7 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
     })
     unmount()
 
-    await renderFullApp({ storage })
+    await renderEditorApp({ repository })
     const reloadedPaper = screen.getByRole('article', { name: '可编辑简历' })
     expect(reloadedPaper.querySelectorAll('.internship').length).toBe(1)
     expect(reloadedPaper.querySelectorAll('.project-experience').length).toBe(2)
@@ -201,7 +202,7 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
 
   it('manages project and skill bullets with highlight, summary, auto-focus, in-place undo, cross-experience dropdown sync, and parent-deleted undo protection', async () => {
     const user = userEvent.setup()
-    const { storage, unmount } = await renderFullApp({ debounceMs: 10 })
+    const { repository, unmount } = await renderEditorApp({ debounceMs: 10 })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const skillsSection = paper.querySelector<HTMLElement>('section[data-section="skills"]')!
@@ -294,7 +295,7 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
     })
     unmount()
 
-    await renderFullApp({ storage })
+    await renderEditorApp({ repository })
     const reloadedPaper = screen.getByRole('article', { name: '可编辑简历' })
     expect(reloadedPaper.querySelectorAll('section[data-section="skills"] ul > li').length).toBe(3)
     expect(
@@ -302,8 +303,11 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
     ).toBe(4)
   })
 
-  it('clears all per-domain undo stacks when loading a different workspace snapshot', () => {
-    const controller = createWorkspaceController({ storage: createMemoryStorage() })
+  it('clears all per-domain undo stacks when loading a different workspace snapshot', async () => {
+    const repository = createMemoryResumeRepository()
+    const record = createDefaultResumeRecord()
+    await repository.save(record)
+    const controller = createWorkspaceController({ record, repository })
 
     controller.deleteSelectedEducation()
     controller.deleteSelectedSubProject()
@@ -314,7 +318,7 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
     expect(controller.store.state.experienceUndoStack.length).toBe(1)
     expect(controller.store.state.bulletUndoStack.length).toBe(1)
 
-    controller.resetForLoadedWorkspace(createDefaultWorkspaceData())
+    await controller.importWorkspace(createDefaultWorkspaceData())
 
     expect(controller.store.state.educationUndoStack.length).toBe(0)
     expect(controller.store.state.experienceUndoStack.length).toBe(0)

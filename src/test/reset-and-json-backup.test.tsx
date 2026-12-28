@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createDefaultWorkspaceData } from '@/domain/default-template'
 import { WORKSPACE_STORAGE_KEY, createMemoryStorage } from '@/store/storage'
-import { renderFullApp } from '@/test/render-app'
+import { renderEditorApp } from '@/test/render-app'
 
 function setEditableText(element: HTMLElement, nextText: string) {
   element.textContent = nextText
@@ -16,7 +16,7 @@ afterEach(() => {
 })
 
 describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
-  it('loads legacy v1 localStorage containing activeSlot/slots without degrading and persists clean draft-only schema', async () => {
+  it('loads legacy v1 localStorage containing activeSlot/slots without degrading and persists edits to repository', async () => {
     vi.useFakeTimers()
     const base = createDefaultWorkspaceData('2026-12-20T08:00:00.000Z')
     base.draft.document.header.name = [{ type: 'text', text: '旧缓存用户' }]
@@ -33,27 +33,22 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
       [WORKSPACE_STORAGE_KEY]: JSON.stringify(legacyPayload),
     })
 
-    await renderFullApp({ storage, debounceMs: 200 })
+    const { repository, resumeId } = await renderEditorApp({ storage, debounceMs: 200 })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const nameEl = within(paper).getByLabelText('姓名')
     expect(nameEl.textContent).toBe('旧缓存用户')
     expect(paper.style.getPropertyValue('--body-size')).toBe('10.5pt')
-    expect(screen.getByRole('status')).toHaveTextContent('已从本机恢复草稿')
 
-    // Editing and saving writes clean v1 schema without activeSlot / slots
     setEditableText(nameEl, '精简模型用户')
-    act(() => {
+    await act(async () => {
       vi.advanceTimersByTime(200)
     })
 
-    const savedRaw = storage.getItem(WORKSPACE_STORAGE_KEY)
-    expect(savedRaw).not.toBeNull()
-    const saved = JSON.parse(savedRaw!) as Record<string, unknown>
-    expect(saved).not.toHaveProperty('activeSlot')
-    expect(saved).not.toHaveProperty('slots')
-    expect(saved.schemaVersion).toBe(1)
-    expect(saved.draft).toBeDefined()
+    const saved = await repository.get(resumeId)
+    expect(saved).not.toBeNull()
+    expect(saved?.document.header.name).toEqual([{ type: 'text', text: '精简模型用户' }])
+    expect(saved?.settings.fontSize).toBe(10.5)
   })
 
   it('resets resume content to default template on confirmation while preserving layout settings and zoom, clearing undo stacks, and showing success toast', async () => {
@@ -78,7 +73,7 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
       [WORKSPACE_STORAGE_KEY]: JSON.stringify(customWorkspace),
     })
 
-    await renderFullApp({ storage, debounceMs: 5000 })
+    const { repository, resumeId } = await renderEditorApp({ storage, debounceMs: 5000 })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     expect(within(paper).getByLabelText('姓名').textContent).toBe('自定义姓名')
@@ -152,16 +147,14 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
       firstLogoOptionText.trim(),
     )
 
-    // Persisted immediately to storage (without waiting for 5000ms debounce)
-    const persisted = JSON.parse(storage.getItem(WORKSPACE_STORAGE_KEY)!) as ReturnType<
-      typeof createDefaultWorkspaceData
-    >
-    expect(persisted.draft.document.header.name).toEqual([{ type: 'text', text: '林沐' }])
-    expect(persisted.draft.document.header.photoDataUrl).toBeNull()
-    expect(persisted.draft.document.sections.internships.items[0]?.logo?.type).toBe('builtin')
-    expect(persisted.draft.settings.fontSize).toBe(11.2)
-    expect(persisted.draft.settings.brandColor).toBe('#1f4e79')
-    expect(persisted.draft.settings.showPhoto).toBe(true)
+    // Persisted immediately to repository (without waiting for 5000ms debounce)
+    const persisted = await repository.get(resumeId)
+    expect(persisted?.document.header.name).toEqual([{ type: 'text', text: '林沐' }])
+    expect(persisted?.document.header.photoDataUrl).toBeNull()
+    expect(persisted?.document.sections.internships.items[0]?.logo?.type).toBe('builtin')
+    expect(persisted?.settings.fontSize).toBe(11.2)
+    expect(persisted?.settings.brandColor).toBe('#1f4e79')
+    expect(persisted?.settings.showPhoto).toBe(true)
 
     // Success toast rendered
     expect(await screen.findByText(/已还原原始模板/)).toBeInTheDocument()
@@ -169,11 +162,9 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
 
   it('exports formatted JSON backup after flushing pending edits with sanitized filename, empty-name fallback, and modal quick export', async () => {
     const user = userEvent.setup()
-    const storage = createMemoryStorage()
     const downloads: Array<{ filename: string; content: string }> = []
 
-    await renderFullApp({
-      storage,
+    const { repository, resumeId } = await renderEditorApp({
       debounceMs: 5000,
       onDownloadFile: (filename, content) => {
         downloads.push({ filename, content })
@@ -185,23 +176,29 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
 
     // Edit name with illegal filename chars and spaces (not yet flushed due to 5000ms debounce)
     setEditableText(nameEl, '张/三: 测试*')
-    expect(storage.getItem(WORKSPACE_STORAGE_KEY)).toBeNull()
+    expect((await repository.get(resumeId))?.document.header.name).toEqual([
+      { type: 'text', text: '林沐' },
+    ])
 
     // Export from 数据 dropdown
     await user.click(screen.getByRole('button', { name: '数据' }))
     await user.click(screen.getByRole('menuitem', { name: '导出 JSON 备份' }))
 
-    // Pending edit was flushed to storage before download
-    const flushedRaw = storage.getItem(WORKSPACE_STORAGE_KEY)
-    expect(flushedRaw).not.toBeNull()
-    expect(flushedRaw).toContain('张/三: 测试*')
+    // Pending edit was flushed to repository before download
+    const flushed = await repository.get(resumeId)
+    expect(flushed?.document.header.name).toEqual([{ type: 'text', text: '张/三: 测试*' }])
 
     expect(downloads).toHaveLength(1)
     expect(downloads[0]!.filename).toMatch(/^张-三-测试-简历备份-\d{8}-\d{4}\.json$/)
     // Pretty-printed with 2 spaces
     expect(downloads[0]!.content).toContain('\n  "schemaVersion": 1,')
-    const exported = JSON.parse(downloads[0]!.content) as Record<string, unknown>
-    expect(exported).toEqual(JSON.parse(flushedRaw!))
+    const exported = JSON.parse(downloads[0]!.content) as {
+      schemaVersion: number
+      draft: { document: unknown; settings: unknown; updatedAt: string }
+    }
+    expect(exported.schemaVersion).toBe(1)
+    expect(exported.draft.document).toEqual(flushed?.document)
+    expect(exported.draft.settings).toEqual(flushed?.settings)
 
     expect(await screen.findByText(/已导出 JSON 备份/)).toBeInTheDocument()
 
@@ -234,7 +231,7 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     })
     const downloads: Array<{ filename: string; content: string }> = []
 
-    await renderFullApp({
+    const { repository, resumeId } = await renderEditorApp({
       storage,
       debounceMs: 5000,
       onDownloadFile: (filename, content) => {
@@ -289,13 +286,11 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     expect(screen.getByRole('button', { name: '撤销删除教育经历' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '撤销文字' })).toBeDisabled()
 
-    // Immediately persisted to storage
-    const persisted = JSON.parse(storage.getItem(WORKSPACE_STORAGE_KEY)!) as ReturnType<
-      typeof createDefaultWorkspaceData
-    >
-    expect(persisted.draft.document.header.name).toEqual([{ type: 'text', text: '备份恢复测试' }])
-    expect(persisted.draft.document.header.photoDataUrl).toBe('data:image/png;base64,CCCC')
-    expect(persisted.draft.settings.fontSize).toBe(10.8)
+    // Immediately persisted to repository
+    const persisted = await repository.get(resumeId)
+    expect(persisted?.document.header.name).toEqual([{ type: 'text', text: '备份恢复测试' }])
+    expect(persisted?.document.header.photoDataUrl).toBe('data:image/png;base64,CCCC')
+    expect(persisted?.settings.fontSize).toBe(10.8)
 
     expect(await screen.findByText(/已导入 JSON 备份/)).toBeInTheDocument()
   })
@@ -311,7 +306,8 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
       [WORKSPACE_STORAGE_KEY]: initialRaw,
     })
 
-    await renderFullApp({ storage, debounceMs: 5000 })
+    const { repository, resumeId } = await renderEditorApp({ storage, debounceMs: 5000 })
+    const initialSnapshot = await repository.get(resumeId)
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const fileInput = screen.getByLabelText('选择 JSON 备份文件') as HTMLInputElement
@@ -324,7 +320,7 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     expect(await screen.findByText(/不是有效的 JSON/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(within(paper).getByLabelText('姓名').textContent).toBe('保护数据测试')
-    expect(storage.getItem(WORKSPACE_STORAGE_KEY)).toBe(initialRaw)
+    expect(await repository.get(resumeId)).toEqual(initialSnapshot)
 
     // 2. Missing required field (draft.document.header)
     await user.upload(
@@ -347,7 +343,7 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     expect(await screen.findByText(/draft\.document\.header/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(within(paper).getByLabelText('姓名').textContent).toBe('保护数据测试')
-    expect(storage.getItem(WORKSPACE_STORAGE_KEY)).toBe(initialRaw)
+    expect(await repository.get(resumeId)).toEqual(initialSnapshot)
 
     // 3. Invalid field type (draft.document.header.name is number)
     const wrongTypePayload = structuredClone(safeWorkspace) as unknown as Record<string, unknown>
@@ -365,7 +361,7 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     expect(await screen.findByText(/draft\.document\.header\.name/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(within(paper).getByLabelText('姓名').textContent).toBe('保护数据测试')
-    expect(storage.getItem(WORKSPACE_STORAGE_KEY)).toBe(initialRaw)
+    expect(await repository.get(resumeId)).toEqual(initialSnapshot)
 
     // 4. Incompatible schemaVersion
     await user.upload(
@@ -377,6 +373,6 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     expect(await screen.findByText(/版本不兼容/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(within(paper).getByLabelText('姓名').textContent).toBe('保护数据测试')
-    expect(storage.getItem(WORKSPACE_STORAGE_KEY)).toBe(initialRaw)
+    expect(await repository.get(resumeId)).toEqual(initialSnapshot)
   })
 })

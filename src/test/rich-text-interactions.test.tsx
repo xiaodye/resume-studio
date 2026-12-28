@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { renderFullApp } from '@/test/render-app'
+import { renderEditorApp } from '@/test/render-app'
 
 function selectTextRange(node: Text, start: number, end: number) {
   const selection = window.getSelection()!
@@ -53,7 +53,7 @@ afterEach(() => {
 describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () => {
   it('toggles bold via sidebar button (preserving selection) and Cmd/Ctrl+B, supports toolbar and Cmd/Ctrl+Z undo, and persists bold across reload', async () => {
     const user = userEvent.setup()
-    const { storage, unmount } = await renderFullApp({ debounceMs: 10 })
+    const { repository, unmount } = await renderEditorApp({ debounceMs: 10 })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const detailEl = within(paper).getByLabelText('教育详情')
@@ -116,7 +116,7 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     })
     unmount()
 
-    const reloaded = await renderFullApp({ storage })
+    const reloaded = await renderEditorApp({ repository })
     const reloadedDetail = within(
       reloaded.getByRole('article', { name: '可编辑简历' }),
     ).getByLabelText('教育详情')
@@ -126,7 +126,7 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
   it('creates, validates, edits, removes (via button and clearing URL), and inserts links via HeroUI modal and persists across reload', async () => {
     const user = userEvent.setup()
     const onOpenExternalUrl = vi.fn()
-    const { storage, unmount } = await renderFullApp({ onOpenExternalUrl, debounceMs: 10 })
+    const { repository, unmount } = await renderEditorApp({ onOpenExternalUrl, debounceMs: 10 })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const contactEl = within(paper).getByLabelText('联系方式')
@@ -219,7 +219,7 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     })
     unmount()
 
-    const reloaded = await renderFullApp({ storage, onOpenExternalUrl, debounceMs: 10 })
+    const reloaded = await renderEditorApp({ repository, onOpenExternalUrl, debounceMs: 10 })
     const reloadedContact = within(
       reloaded.getByRole('article', { name: '可编辑简历' }),
     ).getByLabelText('联系方式')
@@ -275,7 +275,7 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
 
   it('pastes sanitized mixed bold/links, breaks out of both start and end bold/link boundaries, and auto-linkifies bare URLs on blur', async () => {
     vi.useFakeTimers()
-    const { storage, unmount } = await renderFullApp()
+    const { repository, unmount } = await renderEditorApp()
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const backgroundEl = within(paper).getAllByLabelText('项目背景')[0]!
@@ -347,7 +347,7 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     })
     unmount()
 
-    const reloaded = await renderFullApp({ storage })
+    const reloaded = await renderEditorApp({ repository })
     const reloadedContact = within(
       reloaded.getByRole('article', { name: '可编辑简历' }),
     ).getByLabelText('联系方式')

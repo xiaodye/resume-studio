@@ -159,6 +159,9 @@ async function run() {
 
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
     await page.goto(url, { waitUntil: 'networkidle' })
+    const defaultResumeLink = page.getByRole('link', { name: /默认示例简历/ })
+    await defaultResumeLink.waitFor({ state: 'visible' })
+    await defaultResumeLink.click()
     await page.waitForSelector('#resume')
 
     // 1. Verify fixed section order

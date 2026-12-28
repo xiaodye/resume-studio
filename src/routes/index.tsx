@@ -1,23 +1,15 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-import { ResumeWorkspaceApp } from '@/components/ResumeWorkspaceApp'
+import { ResumeDashboardPage } from '@/components/ResumeDashboardPage'
+import { getDefaultBrowserResumeRepository } from '@/store/resume-repository'
 
 export const Route = createFileRoute('/')({
   ssr: false,
-  component: HomePage,
+  component: DashboardRouteComponent,
 })
 
-function HomePage() {
-  const { workspaceOptions, onOpenExternalUrl, encodeImage, onPrint, onDownloadFile } =
-    Route.useRouteContext()
-  return (
-    <ResumeWorkspaceApp
-      storage={workspaceOptions?.storage}
-      debounceMs={workspaceOptions?.debounceMs}
-      onOpenExternalUrl={onOpenExternalUrl}
-      encodeImage={encodeImage}
-      onPrint={onPrint}
-      onDownloadFile={onDownloadFile}
-    />
-  )
+function DashboardRouteComponent() {
+  const { repository } = Route.useRouteContext()
+  const activeRepository = repository ?? getDefaultBrowserResumeRepository()
+  return <ResumeDashboardPage repository={activeRepository} />
 }

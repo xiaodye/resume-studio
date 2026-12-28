@@ -1,6 +1,6 @@
 import { createStore } from '@tanstack/store'
 
-import { createDefaultResumeDocument, createDefaultWorkspaceData } from '@/domain/default-template'
+import { createDefaultResumeDocument } from '@/domain/default-template'
 import {
   type BulletHost,
   type ExperienceSectionKey,
@@ -36,19 +36,15 @@ import {
   type LogoAsset,
   type PersonalProjectEntry,
   type ResumeDocument,
+  type ResumeRecord,
   type ResumeSnapshot,
   type SubProject,
   type WorkspaceStoreData,
   layoutSettingsSchema,
-  workspaceStoreSchema,
 } from '@/domain/resume-schema'
 
 import { focusTargetId } from './focus-target'
-import {
-  type StorageAdapter,
-  WORKSPACE_STORAGE_KEY,
-  createBrowserLocalStorageAdapter,
-} from './storage'
+import { type ResumeRepository } from './resume-repository'
 import {
   type SelectedBulletRef,
   type SelectedExperienceRef,
@@ -94,7 +90,7 @@ export interface PendingFocusRequest {
 }
 
 export interface WorkspaceRuntimeState {
-  workspace: WorkspaceStoreData
+  record: ResumeRecord
   revision: number
   saveStatus: SaveStatus
   textUndoStack: ResumeDocument[]
@@ -106,9 +102,11 @@ export interface WorkspaceRuntimeState {
 }
 
 export interface WorkspaceControllerOptions {
-  storage?: StorageAdapter
+  record: ResumeRecord
+  repository: ResumeRepository
   debounceMs?: number
   now?: () => string
+  initialSaveStatus?: SaveStatus
 }
 
 export interface BulletUndoStatus {
@@ -117,13 +115,25 @@ export interface BulletUndoStatus {
 }
 
 const MAX_TEXT_UNDO_DEPTH = 50
+const DEFAULT_SAVE_FAILED_MESSAGE = '浏览器存储空间不足或不可用，更改暂未写入本机，请及时导出备份'
 
 function makeSavingStatus(updatedAt: string): SaveStatus {
   return { kind: 'saving', message: '保存中...', updatedAt }
 }
 
-function getActiveSnapshot(workspace: WorkspaceStoreData): ResumeSnapshot {
-  return workspace.draft
+export function getActiveSnapshot(record: ResumeRecord): ResumeSnapshot {
+  return {
+    document: record.document,
+    settings: record.settings,
+    updatedAt: record.updatedAt,
+  }
+}
+
+export function toWorkspaceStoreData(record: ResumeRecord): WorkspaceStoreData {
+  return {
+    schemaVersion: 1,
+    draft: getActiveSnapshot(record),
+  }
 }
 
 export function getBulletUndoStatus(state: WorkspaceRuntimeState): BulletUndoStatus {
@@ -131,8 +141,7 @@ export function getBulletUndoStatus(state: WorkspaceRuntimeState): BulletUndoSta
   if (!top) {
     return { canRestore: false, blockedByDeletedProject: false }
   }
-  const doc = getActiveSnapshot(state.workspace).document
-  const hostExists = hasBulletHost(doc, top.host)
+  const hostExists = hasBulletHost(state.record.document, top.host)
   return {
     canRestore: hostExists,
     blockedByDeletedProject: !hostExists,
@@ -143,97 +152,66 @@ export function canRestoreTopExperience(state: WorkspaceRuntimeState): boolean {
   const top = state.experienceUndoStack[state.experienceUndoStack.length - 1]
   if (!top) return false
   if (top.kind !== 'subproject') return true
-  const doc = getActiveSnapshot(state.workspace).document
-  return findExperienceEntry(doc, top.section, top.entryId) !== null
+  return findExperienceEntry(state.record.document, top.section, top.entryId) !== null
 }
 
-function updateActiveSnapshot(
-  workspace: WorkspaceStoreData,
-  updater: (snapshot: ResumeSnapshot) => ResumeSnapshot,
-): WorkspaceStoreData {
-  return { ...workspace, draft: updater(workspace.draft) }
-}
-
-function updateActiveDocument(
-  workspace: WorkspaceStoreData,
+function updateRecordDocument(
+  record: ResumeRecord,
   updater: (doc: ResumeDocument) => ResumeDocument,
   updatedAt: string,
-): WorkspaceStoreData {
-  return updateActiveSnapshot(workspace, (active) => ({
-    ...active,
-    document: updater(active.document),
+): ResumeRecord {
+  return {
+    ...record,
+    document: updater(record.document),
     updatedAt,
-  }))
-}
-
-function updateActiveSettings(
-  workspace: WorkspaceStoreData,
-  updater: (settings: LayoutSettings) => LayoutSettings,
-  updatedAt: string,
-): WorkspaceStoreData {
-  return updateActiveSnapshot(workspace, (active) => ({
-    ...active,
-    settings: updater(active.settings),
-    updatedAt,
-  }))
-}
-
-function loadInitialWorkspace(
-  storage: StorageAdapter,
-  now: () => string,
-): { workspace: WorkspaceStoreData; saveStatus: SaveStatus } {
-  try {
-    const raw = storage.getItem(WORKSPACE_STORAGE_KEY)
-    if (!raw) {
-      return {
-        workspace: createDefaultWorkspaceData(now()),
-        saveStatus: { kind: 'idle', message: '已就绪 · 自动保存已开启' },
-      }
-    }
-    const parsedJson: unknown = JSON.parse(raw)
-    const result = workspaceStoreSchema.safeParse(parsedJson)
-    if (result.success) {
-      return {
-        workspace: result.data,
-        saveStatus: {
-          kind: 'saved',
-          message: '已从本机恢复草稿',
-          updatedAt: getActiveSnapshot(result.data).updatedAt,
-        },
-      }
-    }
-    return {
-      workspace: createDefaultWorkspaceData(now()),
-      saveStatus: {
-        kind: 'degraded',
-        message: '本地缓存数据格式异常，已加载默认模板',
-      },
-    }
-  } catch {
-    return {
-      workspace: createDefaultWorkspaceData(now()),
-      saveStatus: {
-        kind: 'degraded',
-        message: '无法读取浏览器本地存储，当前仅在会话内编辑',
-      },
-    }
   }
 }
 
-export function createWorkspaceController(options: WorkspaceControllerOptions = {}) {
-  const storage = options.storage ?? createBrowserLocalStorageAdapter()
+function updateRecordSettings(
+  record: ResumeRecord,
+  updater: (settings: LayoutSettings) => LayoutSettings,
+  updatedAt: string,
+): ResumeRecord {
+  return {
+    ...record,
+    settings: updater(record.settings),
+    updatedAt,
+  }
+}
+
+function resolveInitialSaveStatus(
+  record: ResumeRecord,
+  repository: ResumeRepository,
+  explicit?: SaveStatus,
+): SaveStatus {
+  if (explicit) return explicit
+  const health = repository.getHealth()
+  if (health.degraded) {
+    return {
+      kind: 'degraded',
+      message: health.reason ?? DEFAULT_SAVE_FAILED_MESSAGE,
+      updatedAt: record.updatedAt,
+    }
+  }
+  return {
+    kind: 'saved',
+    message: '已自动保存到本机',
+    updatedAt: record.updatedAt,
+  }
+}
+
+export function createWorkspaceController(options: WorkspaceControllerOptions) {
+  const { repository } = options
   const debounceMs = options.debounceMs ?? 350
   const now = options.now ?? (() => new Date().toISOString())
-
-  const initial = loadInitialWorkspace(storage, now)
-  const initialDoc = getActiveSnapshot(initial.workspace).document
+  const initialRecord = structuredClone(options.record)
 
   const store = createStore<WorkspaceRuntimeState>({
-    workspace: initial.workspace,
+    record: initialRecord,
     revision: 1,
-    saveStatus: initial.saveStatus,
+    saveStatus: resolveInitialSaveStatus(initialRecord, repository, options.initialSaveStatus),
     textUndoStack: [],
-    selection: createInitialSelection(initialDoc),
+    selection: createInitialSelection(initialRecord.document),
     educationUndoStack: [],
     experienceUndoStack: [],
     bulletUndoStack: [],
@@ -242,6 +220,9 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
   let saveTimer: ReturnType<typeof setTimeout> | null = null
   let hasPendingSave = false
+  let saveSeq = 0
+  let activeWritePromise: Promise<boolean> | null = null
+  let needsAnotherWrite = false
   let focusNonce = 0
 
   const nextFocus = (focusId: string): PendingFocusRequest => {
@@ -249,38 +230,82 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     return { focusId, nonce: focusNonce }
   }
 
-  const persistNow = (): boolean => {
+  const runSerializedWrite = (): Promise<boolean> => {
+    if (activeWritePromise) {
+      needsAnotherWrite = true
+      return activeWritePromise
+    }
+
+    const execute = async (): Promise<boolean> => {
+      let lastSucceeded = true
+      do {
+        needsAnotherWrite = false
+        const targetSeq = saveSeq
+        const recordToSave = store.state.record
+        try {
+          await repository.save(recordToSave)
+          const health = repository.getHealth()
+          if (health.degraded) {
+            lastSucceeded = false
+            store.setState((prev) => ({
+              ...prev,
+              saveStatus: {
+                kind: 'degraded',
+                message: health.reason ?? DEFAULT_SAVE_FAILED_MESSAGE,
+                updatedAt: recordToSave.updatedAt,
+              },
+            }))
+          } else {
+            lastSucceeded = true
+            if (saveSeq === targetSeq && !hasPendingSave) {
+              store.setState((prev) => ({
+                ...prev,
+                saveStatus: {
+                  kind: 'saved',
+                  message: '已自动保存到本机',
+                  updatedAt: recordToSave.updatedAt,
+                },
+              }))
+            }
+          }
+        } catch {
+          lastSucceeded = false
+          store.setState((prev) => ({
+            ...prev,
+            saveStatus: {
+              kind: 'degraded',
+              message: DEFAULT_SAVE_FAILED_MESSAGE,
+            },
+          }))
+        }
+      } while (needsAnotherWrite)
+
+      return lastSucceeded
+    }
+
+    const promise = execute().finally(() => {
+      activeWritePromise = null
+    })
+    activeWritePromise = promise
+    return promise
+  }
+
+  const persistNow = (): Promise<boolean> => {
     if (saveTimer !== null) {
       clearTimeout(saveTimer)
       saveTimer = null
     }
     hasPendingSave = false
-
-    const { workspace } = store.state
-    try {
-      storage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(workspace))
-      const updatedAt = getActiveSnapshot(workspace).updatedAt
-      store.setState((prev) => ({
-        ...prev,
-        saveStatus: { kind: 'saved', message: '已自动保存到本机', updatedAt },
-      }))
-      return true
-    } catch {
-      store.setState((prev) => ({
-        ...prev,
-        saveStatus: {
-          kind: 'degraded',
-          message: '浏览器存储空间不足或不可用，更改暂未写入本机，请及时导出备份',
-        },
-      }))
-      return false
-    }
+    return runSerializedWrite()
   }
 
   const scheduleSave = () => {
+    saveSeq += 1
     hasPendingSave = true
     if (saveTimer !== null) clearTimeout(saveTimer)
-    saveTimer = setTimeout(() => persistNow(), debounceMs)
+    saveTimer = setTimeout(() => {
+      void persistNow()
+    }, debounceMs)
   }
 
   const commitDocumentState = (
@@ -297,10 +322,10 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
   ) => {
     const recordTextUndo = mutationOptions?.recordTextUndo ?? true
     commitDocumentState((prev, timestamp) => {
-      const prevDoc = getActiveSnapshot(prev.workspace).document
+      const prevDoc = prev.record.document
       return {
         ...prev,
-        workspace: updateActiveDocument(prev.workspace, updater, timestamp),
+        record: updateRecordDocument(prev.record, updater, timestamp),
         textUndoStack: recordTextUndo
           ? [...prev.textUndoStack, prevDoc].slice(-MAX_TEXT_UNDO_DEPTH)
           : prev.textUndoStack,
@@ -315,7 +340,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     const previousDoc = textUndoStack[textUndoStack.length - 1]!
     commitDocumentState((prev, timestamp) => ({
       ...prev,
-      workspace: updateActiveDocument(prev.workspace, () => previousDoc, timestamp),
+      record: updateRecordDocument(prev.record, () => previousDoc, timestamp),
       revision: prev.revision + 1,
       textUndoStack: prev.textUndoStack.slice(0, -1),
       selection: reconcileSelection(previousDoc, prev.selection),
@@ -335,7 +360,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
   }
 
   const selectExperience = (section: ExperienceSectionKey, entryId: string) => {
-    const doc = getActiveSnapshot(store.state.workspace).document
+    const doc = store.state.record.document
     const entry = findExperienceEntry(doc, section, entryId)
     if (!entry) return
 
@@ -413,15 +438,15 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
   const addEducationEntry = () => {
     const newEntry = createNewEducationEntry()
     commitDocumentState((prev, timestamp) => {
-      const doc = getActiveSnapshot(prev.workspace).document
+      const doc = prev.record.document
       const selectedIdx = doc.sections.education.items.findIndex(
         (item) => item.id === prev.selection.educationId,
       )
       const insertIndex = selectedIdx >= 0 ? selectedIdx : 0
       return {
         ...prev,
-        workspace: updateActiveDocument(
-          prev.workspace,
+        record: updateRecordDocument(
+          prev.record,
           (currentDoc) => insertEducationEntry(currentDoc, newEntry, insertIndex),
           timestamp,
         ),
@@ -433,15 +458,14 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
   }
 
   const deleteSelectedEducation = () => {
-    const { selection, workspace } = store.state
+    const { selection, record } = store.state
     if (!selection.educationId) return
-    const doc = getActiveSnapshot(workspace).document
-    const { nextDoc, removed } = removeEducationEntry(doc, selection.educationId)
+    const { nextDoc, removed } = removeEducationEntry(record.document, selection.educationId)
     if (!removed) return
 
     commitDocumentState((prev, timestamp) => ({
       ...prev,
-      workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
+      record: updateRecordDocument(prev.record, () => nextDoc, timestamp),
       educationUndoStack: [...prev.educationUndoStack, removed],
       selection: reconcileSelection(nextDoc, {
         ...prev.selection,
@@ -461,8 +485,8 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
     commitDocumentState((prev, timestamp) => ({
       ...prev,
-      workspace: updateActiveDocument(
-        prev.workspace,
+      record: updateRecordDocument(
+        prev.record,
         (doc) => insertEducationEntry(doc, lastDeleted.entry, lastDeleted.index),
         timestamp,
       ),
@@ -476,12 +500,12 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
   // --- Experience & Subproject CRUD + Undo ---
 
   const deletePersonalEntryById = (personalId: string) => {
-    const doc = getActiveSnapshot(store.state.workspace).document
+    const doc = store.state.record.document
     const { nextDoc, removed } = removePersonalEntry(doc, personalId)
     if (!removed) return
     commitDocumentState((prev, timestamp) => ({
       ...prev,
-      workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
+      record: updateRecordDocument(prev.record, () => nextDoc, timestamp),
       experienceUndoStack: [
         ...prev.experienceUndoStack,
         { kind: 'personal', entry: removed.entry, index: removed.index },
@@ -495,11 +519,11 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     const entry = createNewInternshipEntry()
     const firstProjId = entry.projects[0]?.id ?? null
     commitDocumentState((prev, timestamp) => {
-      const doc = getActiveSnapshot(prev.workspace).document
+      const doc = prev.record.document
       return {
         ...prev,
-        workspace: updateActiveDocument(
-          prev.workspace,
+        record: updateRecordDocument(
+          prev.record,
           (currentDoc) =>
             insertInternshipEntry(currentDoc, entry, doc.sections.internships.items.length),
           timestamp,
@@ -512,15 +536,14 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
   }
 
   const deleteSelectedInternship = () => {
-    const { selection, workspace } = store.state
+    const { selection, record } = store.state
     if (!selection.internshipId) return
-    const doc = getActiveSnapshot(workspace).document
-    const { nextDoc, removed } = removeInternshipEntry(doc, selection.internshipId)
+    const { nextDoc, removed } = removeInternshipEntry(record.document, selection.internshipId)
     if (!removed) return
 
     commitDocumentState((prev, timestamp) => ({
       ...prev,
-      workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
+      record: updateRecordDocument(prev.record, () => nextDoc, timestamp),
       experienceUndoStack: [
         ...prev.experienceUndoStack,
         { kind: 'internship', entry: removed.entry, index: removed.index },
@@ -534,11 +557,11 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     const entry = createNewPersonalProjectEntry()
     const firstProjId = entry.projects[0]?.id ?? null
     commitDocumentState((prev, timestamp) => {
-      const doc = getActiveSnapshot(prev.workspace).document
+      const doc = prev.record.document
       return {
         ...prev,
-        workspace: updateActiveDocument(
-          prev.workspace,
+        record: updateRecordDocument(
+          prev.record,
           (currentDoc) =>
             insertPersonalEntry(currentDoc, entry, doc.sections.personal.items.length),
           timestamp,
@@ -557,12 +580,11 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
   }
 
   const addSubProject = () => {
-    const { selection, workspace } = store.state
+    const { selection, record } = store.state
     const targetExp = selection.activeExperience
     if (!targetExp) return
 
-    const doc = getActiveSnapshot(workspace).document
-    const entry = findExperienceEntry(doc, targetExp.section, targetExp.entryId)
+    const entry = findExperienceEntry(record.document, targetExp.section, targetExp.entryId)
     if (!entry) return
 
     const newProject = createNewSubProject()
@@ -576,8 +598,8 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
     commitDocumentState((prev, timestamp) => ({
       ...prev,
-      workspace: updateActiveDocument(
-        prev.workspace,
+      record: updateRecordDocument(
+        prev.record,
         (currentDoc) =>
           insertSubProject(
             currentDoc,
@@ -600,13 +622,12 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
   }
 
   const deleteSelectedSubProject = () => {
-    const { selection, workspace } = store.state
+    const { selection, record } = store.state
     const targetProj = selection.activeProject
     if (!targetProj) return
 
-    const doc = getActiveSnapshot(workspace).document
+    const doc = record.document
 
-    // If a personal project only has a single subproject block, delete the entire personal project entry
     if (targetProj.section === 'personal') {
       const entry = findExperienceEntry(doc, 'personal', targetProj.entryId)
       if (entry && entry.projects.length <= 1) {
@@ -620,7 +641,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
     commitDocumentState((prev, timestamp) => ({
       ...prev,
-      workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
+      record: updateRecordDocument(prev.record, () => nextDoc, timestamp),
       experienceUndoStack: [
         ...prev.experienceUndoStack,
         {
@@ -638,15 +659,15 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
   const restoreDeletedExperience = (): boolean => {
     if (!canRestoreTopExperience(store.state)) return false
-    const { experienceUndoStack, workspace } = store.state
+    const { experienceUndoStack, record } = store.state
     const top = experienceUndoStack[experienceUndoStack.length - 1]!
-    const doc = getActiveSnapshot(workspace).document
+    const doc = record.document
 
     if (top.kind === 'subproject') {
       const nextDoc = insertSubProject(doc, top.section, top.entryId, top.project, top.index)
       commitDocumentState((prev, timestamp) => ({
         ...prev,
-        workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
+        record: updateRecordDocument(prev.record, () => nextDoc, timestamp),
         revision: prev.revision + 1,
         experienceUndoStack: prev.experienceUndoStack.slice(0, -1),
         selection: applyExperienceSelection(
@@ -669,7 +690,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
     commitDocumentState((prev, timestamp) => ({
       ...prev,
-      workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
+      record: updateRecordDocument(prev.record, () => nextDoc, timestamp),
       revision: prev.revision + 1,
       experienceUndoStack: prev.experienceUndoStack.slice(0, -1),
       selection: applyExperienceSelection(prev.selection, section, top.entry.id, firstProjId),
@@ -681,10 +702,10 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
   // --- Bullet CRUD + Undo (projects & skills) ---
 
   const addBullet = () => {
-    const { selection, workspace } = store.state
+    const { selection, record } = store.state
     const host = selection.bulletHost
     if (!host) return
-    const doc = getActiveSnapshot(workspace).document
+    const doc = record.document
     if (!hasBulletHost(doc, host)) return
 
     const newBullet = createNewBullet(host.kind === 'skills')
@@ -692,8 +713,8 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
     commitDocumentState((prev, timestamp) => ({
       ...prev,
-      workspace: updateActiveDocument(
-        prev.workspace,
+      record: updateRecordDocument(
+        prev.record,
         (currentDoc) => insertBullet(currentDoc, host, newBullet, currentList.length),
         timestamp,
       ),
@@ -704,16 +725,15 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
   }
 
   const deleteSelectedBullet = () => {
-    const { selection, workspace } = store.state
+    const { selection, record } = store.state
     if (!selection.bullet) return
     const { host, bulletId } = selection.bullet
-    const doc = getActiveSnapshot(workspace).document
-    const { nextDoc, removed } = removeBullet(doc, host, bulletId)
+    const { nextDoc, removed } = removeBullet(record.document, host, bulletId)
     if (!removed) return
 
     commitDocumentState((prev, timestamp) => ({
       ...prev,
-      workspace: updateActiveDocument(prev.workspace, () => nextDoc, timestamp),
+      record: updateRecordDocument(prev.record, () => nextDoc, timestamp),
       bulletUndoStack: [
         ...prev.bulletUndoStack,
         { host, bullet: removed.bullet, index: removed.index },
@@ -749,8 +769,8 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
       return {
         ...prev,
-        workspace: updateActiveDocument(
-          prev.workspace,
+        record: updateRecordDocument(
+          prev.record,
           (doc) => insertBullet(doc, top.host, top.bullet, top.index),
           timestamp,
         ),
@@ -768,8 +788,8 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
   const setExperienceLogo = (section: ExperienceSectionKey, entryId: string, logo: LogoAsset) => {
     commitDocumentState((prev, timestamp) => ({
       ...prev,
-      workspace: updateActiveDocument(
-        prev.workspace,
+      record: updateRecordDocument(
+        prev.record,
         (doc) => applyExperienceLogoMutation(doc, section, entryId, logo),
         timestamp,
       ),
@@ -780,15 +800,15 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
   const setPortraitPhoto = (photoDataUrl: string | null) => {
     commitDocumentState((prev, timestamp) => ({
       ...prev,
-      workspace: updateActiveSnapshot(prev.workspace, (active) => ({
-        ...active,
-        document: applyPortraitPhotoMutation(active.document, photoDataUrl),
+      record: {
+        ...prev.record,
+        document: applyPortraitPhotoMutation(prev.record.document, photoDataUrl),
         settings: {
-          ...active.settings,
+          ...prev.record.settings,
           showPhoto: photoDataUrl !== null,
         },
         updatedAt: timestamp,
-      })),
+      },
       saveStatus: makeSavingStatus(timestamp),
     }))
   }
@@ -800,8 +820,8 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
   const updateLayoutSettings = (patch: Partial<LayoutSettings>) => {
     commitDocumentState((prev, timestamp) => ({
       ...prev,
-      workspace: updateActiveSettings(
-        prev.workspace,
+      record: updateRecordSettings(
+        prev.record,
         (current) => layoutSettingsSchema.parse({ ...current, ...patch }),
         timestamp,
       ),
@@ -813,47 +833,53 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     store.setState((prev) => (prev.pendingFocus ? { ...prev, pendingFocus: null } : prev))
   }
 
-  const resetForLoadedWorkspace = (nextWorkspace: WorkspaceStoreData) => {
-    const doc = getActiveSnapshot(nextWorkspace).document
+  const resetForLoadedRecord = (nextRecord: ResumeRecord) => {
+    saveSeq += 1
     store.setState((prev) => ({
       ...prev,
-      workspace: nextWorkspace,
+      record: nextRecord,
       revision: prev.revision + 1,
       textUndoStack: [],
       educationUndoStack: [],
       experienceUndoStack: [],
       bulletUndoStack: [],
-      selection: createInitialSelection(doc),
+      selection: createInitialSelection(nextRecord.document),
       pendingFocus: null,
     }))
   }
 
-  const resetToDefaultTemplate = (): boolean => {
-    const currentSettings = getActiveSnapshot(store.state.workspace).settings
-    const nextWorkspace: WorkspaceStoreData = {
-      schemaVersion: 1,
-      draft: {
-        document: createDefaultResumeDocument(),
-        settings: currentSettings,
-        updatedAt: now(),
-      },
+  const resetToDefaultTemplate = (): Promise<boolean> => {
+    const current = store.state.record
+    const nextRecord: ResumeRecord = {
+      ...current,
+      document: createDefaultResumeDocument(),
+      updatedAt: now(),
     }
-    resetForLoadedWorkspace(nextWorkspace)
+    resetForLoadedRecord(nextRecord)
     return persistNow()
   }
 
-  const importWorkspace = (nextWorkspace: WorkspaceStoreData): boolean => {
-    resetForLoadedWorkspace(nextWorkspace)
+  const importWorkspace = (nextWorkspace: WorkspaceStoreData): Promise<boolean> => {
+    const current = store.state.record
+    const nextRecord: ResumeRecord = {
+      ...current,
+      document: nextWorkspace.draft.document,
+      settings: nextWorkspace.draft.settings,
+      updatedAt: now(),
+    }
+    resetForLoadedRecord(nextRecord)
     return persistNow()
   }
 
-  const flush = () => {
-    if (!hasPendingSave && saveTimer === null) return
-    persistNow()
+  const flush = (): Promise<boolean> => {
+    if (hasPendingSave || saveTimer !== null) {
+      return persistNow()
+    }
+    return activeWritePromise ?? Promise.resolve(true)
   }
 
   const dispose = () => {
-    flush()
+    void flush()
     if (saveTimer !== null) {
       clearTimeout(saveTimer)
       saveTimer = null
@@ -862,7 +888,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
   return {
     store,
-    getActiveSnapshot: () => getActiveSnapshot(store.state.workspace),
+    getActiveSnapshot: () => getActiveSnapshot(store.state.record),
     mutateDocument,
     undoText,
     selectEducation,
@@ -888,7 +914,6 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
     setShowPhoto,
     updateLayoutSettings,
     clearPendingFocus,
-    resetForLoadedWorkspace,
     resetToDefaultTemplate,
     importWorkspace,
     flush,
@@ -898,4 +923,3 @@ export function createWorkspaceController(options: WorkspaceControllerOptions = 
 
 export type WorkspaceController = ReturnType<typeof createWorkspaceController>
 export type { SelectedBulletRef, SelectedExperienceRef, WorkspaceSelection }
-export { getActiveSnapshot }

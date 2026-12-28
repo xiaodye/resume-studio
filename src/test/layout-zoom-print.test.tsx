@@ -3,8 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { calculatePaperLayout, formatPageRuleCss } from '@/layout/paper-metrics'
-import { WORKSPACE_STORAGE_KEY } from '@/store/storage'
-import { renderFullApp } from '@/test/render-app'
+import { renderEditorApp } from '@/test/render-app'
 
 describe('Paper layout metrics and @page rule', () => {
   it('calculates 1-page fit vs multi-page overflow and zoom scaling accurately', () => {
@@ -52,7 +51,7 @@ describe('Paper layout metrics and @page rule', () => {
 
 describe('ResumeWorkspaceApp - Slice 05 Layout Controls, Zoom, Pagination, and Print PDF', () => {
   it('updates all 5 sliders, both colors, live readouts, CSS variables, and dynamic @page rule, persists across reload, and cleans up @page on unmount', async () => {
-    const { storage, unmount } = await renderFullApp({ debounceMs: 10 })
+    const { repository, unmount } = await renderEditorApp({ debounceMs: 10 })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const sidebar = screen.getByRole('complementary', { name: '编辑工具栏' })
@@ -118,7 +117,7 @@ describe('ResumeWorkspaceApp - Slice 05 Layout Controls, Zoom, Pagination, and P
     expect(document.getElementById('page-rule')).toBeNull()
 
     // Reload and verify all layout settings and @page rule persist
-    await renderFullApp({ storage })
+    await renderEditorApp({ repository })
     const reloadedPaper = screen.getByRole('article', { name: '可编辑简历' })
     expect(reloadedPaper.style.getPropertyValue('--body-size')).toBe('10.5pt')
     expect(reloadedPaper.style.getPropertyValue('--leading')).toBe('1.45')
@@ -132,7 +131,7 @@ describe('ResumeWorkspaceApp - Slice 05 Layout Controls, Zoom, Pagination, and P
 
   it('switches preview zoom modes (125%, 100%, fit), syncs wrapper dimensions, displays pagination status, and toggles narrow-screen tools panel', async () => {
     const user = userEvent.setup()
-    await renderFullApp()
+    await renderEditorApp()
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const paperWrap = document.getElementById('paperWrap') as HTMLElement
@@ -191,7 +190,7 @@ describe('ResumeWorkspaceApp - Slice 05 Layout Controls, Zoom, Pagination, and P
   it('blurs active editable field, flushes latest edits to storage, and triggers native print from both topbar and sidebar', async () => {
     const user = userEvent.setup()
     const onPrint = vi.fn()
-    const { storage } = await renderFullApp({ debounceMs: 5000, onPrint })
+    const { repository, resumeId } = await renderEditorApp({ debounceMs: 5000, onPrint })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const nameEl = within(paper).getByLabelText('姓名')
@@ -199,13 +198,15 @@ describe('ResumeWorkspaceApp - Slice 05 Layout Controls, Zoom, Pagination, and P
     nameEl.textContent = '打印落盘验证'
     fireEvent.input(nameEl)
 
-    // Pending debounce has not written to storage yet
-    expect(storage.getItem(WORKSPACE_STORAGE_KEY)).toBeNull()
+    // Pending debounce has not written to repository yet
+    const beforePrint = await repository.get(resumeId)
+    expect(beforePrint?.document.header.name).toEqual([{ type: 'text', text: '林沐' }])
 
     // Topbar export PDF button blurs active field, flushes immediately, and calls print
     await user.click(screen.getByRole('button', { name: /导出 PDF \/ 打印/ }))
     expect(document.activeElement).not.toBe(nameEl)
-    expect(storage.getItem(WORKSPACE_STORAGE_KEY)).toContain('打印落盘验证')
+    const afterPrint = await repository.get(resumeId)
+    expect(afterPrint?.document.header.name).toEqual([{ type: 'text', text: '打印落盘验证' }])
     expect(onPrint).toHaveBeenCalledTimes(1)
 
     // Sidebar print button also triggers print
