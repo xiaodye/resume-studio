@@ -1,18 +1,21 @@
 import {
   type ClipboardEvent,
   type FormEvent,
+  Fragment,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
   useRef,
 } from 'react'
 
-import { type RichTextValue } from '@/domain/resume-schema'
+import { type InlineNode, type RichTextValue, type TextInlineNode } from '@/domain/resume-schema'
 import { useEditorActions } from '@/editor/EditorContext'
 import {
   isRichTextEmpty,
+  normalizeInlineNodes,
   parseElementToInlineNodes,
   renderInlineNodesToElement,
 } from '@/rich-text/inline-dom'
@@ -24,14 +27,35 @@ export type InlineRichTextTag = 'h1' | 'h2' | 'p' | 'div' | 'span' | 'li'
 export interface InlineRichTextProps {
   as?: InlineRichTextTag
   value: RichTextValue
-  revision: number
-  onChange: (next: RichTextValue) => void
+  revision?: number
+  onChange?: (next: RichTextValue) => void
   multiline?: boolean
   className?: string
   ariaLabel: string
   dataField: string
   focusId?: string
   onActivate?: () => void
+  readOnly?: boolean
+}
+
+function renderReadOnlyTextNode(node: TextInlineNode, key: number): ReactNode {
+  return node.bold ? <b key={key}>{node.text}</b> : <Fragment key={key}>{node.text}</Fragment>
+}
+
+function renderReadOnlyNodes(nodes: InlineNode[]): ReactNode[] {
+  return normalizeInlineNodes(nodes).map((node, index) => {
+    if (node.type === 'break') {
+      return <br key={index} />
+    }
+    if (node.type === 'text') {
+      return renderReadOnlyTextNode(node, index)
+    }
+    return (
+      <span key={index} className="resume-link-readonly">
+        {node.children.map((child, childIdx) => renderReadOnlyTextNode(child, childIdx))}
+      </span>
+    )
+  })
 }
 
 function hasVisibleContentAfter(node: Node, boundary: HTMLElement): boolean {
@@ -121,7 +145,7 @@ function readAndSyncDom(el: HTMLElement): RichTextValue {
 export function InlineRichText({
   as = 'span',
   value,
-  revision,
+  revision = 0,
   onChange,
   multiline = false,
   className,
@@ -129,7 +153,50 @@ export function InlineRichText({
   dataField,
   focusId,
   onActivate,
+  readOnly = false,
 }: InlineRichTextProps) {
+  if (readOnly) {
+    const ReadOnlyTag = as
+    const isEmpty = isRichTextEmpty(value)
+    return (
+      <ReadOnlyTag
+        className={className}
+        data-field={dataField}
+        data-empty={isEmpty ? 'true' : undefined}
+      >
+        {renderReadOnlyNodes(value)}
+      </ReadOnlyTag>
+    )
+  }
+
+  return (
+    <EditableInlineRichText
+      as={as}
+      value={value}
+      revision={revision}
+      onChange={onChange}
+      multiline={multiline}
+      className={className}
+      ariaLabel={ariaLabel}
+      dataField={dataField}
+      focusId={focusId}
+      onActivate={onActivate}
+    />
+  )
+}
+
+function EditableInlineRichText({
+  as = 'span',
+  value,
+  revision = 0,
+  onChange,
+  multiline = false,
+  className,
+  ariaLabel,
+  dataField,
+  focusId,
+  onActivate,
+}: Omit<InlineRichTextProps, 'readOnly'>) {
   const editor = useEditorActions()
   const elementRef = useRef<HTMLElement | null>(null)
   const isComposingRef = useRef(false)
@@ -142,7 +209,7 @@ export function InlineRichText({
   const emitFromDom = () => {
     const el = elementRef.current
     if (!el) return
-    onChange(readAndSyncDom(el))
+    onChange?.(readAndSyncDom(el))
   }
 
   const onBeforeInputEmit = useEffectEvent(() => {
@@ -158,7 +225,7 @@ export function InlineRichText({
     const el = elementRef.current
     if (!el || !editor) return
     return editor.registerField(el, () => {
-      onChangeRef.current(readAndSyncDom(el))
+      onChangeRef.current?.(readAndSyncDom(el))
     })
   }, [editor])
 
@@ -291,7 +358,7 @@ export function InlineRichText({
     if (JSON.stringify(linkified) !== JSON.stringify(parsed)) {
       renderInlineNodesToElement(el, linkified)
       syncEmptyAttribute(el, linkified)
-      onChange(linkified)
+      onChange?.(linkified)
       return
     }
 

@@ -23,7 +23,7 @@ export interface PaperLayoutMetrics {
 
 const A4_WIDTH_MM = 210
 const A4_HEIGHT_MM = 297
-const FALLBACK_A4_WIDTH_PX = 794
+export const FALLBACK_A4_WIDTH_PX = 794
 const FALLBACK_A4_HEIGHT_PX = 1123
 const MIN_FIT_SCALE = 0.2
 const OVERFLOW_TOLERANCE_PX = 2

@@ -11,7 +11,6 @@ import {
   AlertTriangle,
   Copy,
   FilePlus2,
-  FileText,
   LoaderCircle,
   MoreHorizontal,
   Pencil,
@@ -22,6 +21,7 @@ import { useEffect, useState } from 'react'
 
 import { exportResumeRecordBackup, formatBackupUpdatedAt } from '@/backup/json-backup'
 import { DeleteResumeModal, RenameResumeModal } from '@/components/DashboardModals'
+import { ResumeThumbnailPreview } from '@/components/ResumeThumbnailPreview'
 import {
   PRIMARY_BTN_CLASS,
   UI_ICON_CLASS,
@@ -255,93 +255,97 @@ export function ResumeDashboardPage({ repository, onDownloadFile }: ResumeDashbo
             </div>
           </div>
         ) : (
-          <ul className="m-0 grid list-none gap-3 p-0">
+          <ul className="m-0 grid list-none grid-cols-1 gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
             {records.map((record) => {
               const summary = toResumeSummary(record)
               return (
                 <li
                   key={record.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] pr-2.5 transition-colors duration-150 hover:border-[var(--ui-border-strong)] hover:bg-[var(--ui-surface-subtle)]"
+                  className="group relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--ui-border-strong)] hover:shadow-[0_6px_20px_rgba(23,28,34,0.06)]"
                 >
                   <Link
                     to="/editor/$resumeId"
                     params={{ resumeId: record.id }}
-                    className="flex min-w-0 flex-1 items-center justify-between gap-4 px-4 py-3.5 text-left no-underline"
+                    className="flex min-w-0 flex-1 flex-col text-left no-underline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ui-accent)]"
                   >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span
-                        aria-hidden="true"
-                        className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--ui-accent-soft)] text-[var(--ui-accent)]"
-                      >
-                        <FileText className="size-4" strokeWidth={UI_ICON_STROKE} />
-                      </span>
+                    <div className="border-b border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] p-3">
+                      <div className="overflow-hidden rounded-[6px] border border-[var(--ui-border)] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+                        <ResumeThumbnailPreview record={record} />
+                      </div>
+                    </div>
+
+                    <div className="flex min-w-0 flex-1 flex-col justify-between px-4 pt-3 pr-12 pb-3.5">
                       <div className="min-w-0">
                         <div className="truncate text-sm font-medium text-[var(--ui-ink)]">
                           {summary.title}
                         </div>
-                        <div className="mt-0.5 truncate text-xs text-[var(--ui-ink-secondary)]">
+                        <div className="mt-1 truncate text-xs text-[var(--ui-ink-secondary)]">
                           {summary.target || '暂未填写求职意向'}
                         </div>
                       </div>
+                      <div className="mt-2.5 font-mono text-[11px] text-[var(--ui-ink-muted)] tabular-nums">
+                        更新于 {formatBackupUpdatedAt(summary.updatedAt)}
+                      </div>
                     </div>
-
-                    <span className="shrink-0 font-mono text-xs text-[var(--ui-ink-muted)] tabular-nums">
-                      {formatBackupUpdatedAt(summary.updatedAt)}
-                    </span>
                   </Link>
 
-                  <Dropdown>
-                    <DropdownTrigger>
-                      <Button
-                        isIconOnly
-                        size="sm"
-                        variant="light"
-                        className="size-8 min-w-8 text-[var(--ui-ink-muted)] hover:bg-[var(--ui-surface)] hover:text-[var(--ui-ink)]"
-                        aria-label={`更多操作 · ${summary.title}`}
+                  <div className="absolute right-2.5 bottom-2.5 z-10">
+                    <Dropdown>
+                      <DropdownTrigger>
+                        <Button
+                          isIconOnly
+                          size="sm"
+                          variant="light"
+                          className="size-8 min-w-8 text-[var(--ui-ink-muted)] hover:bg-[var(--ui-surface-subtle)] hover:text-[var(--ui-ink)]"
+                          aria-label={`更多操作 · ${summary.title}`}
+                        >
+                          <MoreHorizontal className="size-4" strokeWidth={UI_ICON_STROKE} />
+                        </Button>
+                      </DropdownTrigger>
+                      <DropdownMenu
+                        aria-label={`${summary.title} 操作菜单`}
+                        onAction={(key) => {
+                          if (key === 'duplicate') {
+                            void handleDuplicateResume(record)
+                          } else if (key === 'rename') {
+                            setRenamingRecord(record)
+                          } else if (key === 'delete') {
+                            setDeletingRecord(record)
+                          }
+                        }}
                       >
-                        <MoreHorizontal className="size-4" strokeWidth={UI_ICON_STROKE} />
-                      </Button>
-                    </DropdownTrigger>
-                    <DropdownMenu
-                      aria-label={`${summary.title} 操作菜单`}
-                      onAction={(key) => {
-                        if (key === 'duplicate') {
-                          void handleDuplicateResume(record)
-                        } else if (key === 'rename') {
-                          setRenamingRecord(record)
-                        } else if (key === 'delete') {
-                          setDeletingRecord(record)
-                        }
-                      }}
-                    >
-                      <DropdownItem
-                        key="duplicate"
-                        startContent={
-                          <Copy className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />
-                        }
-                      >
-                        复制为新简历
-                      </DropdownItem>
-                      <DropdownItem
-                        key="rename"
-                        startContent={
-                          <Pencil className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />
-                        }
-                      >
-                        重命名
-                      </DropdownItem>
-                      <DropdownItem
-                        key="delete"
-                        color="danger"
-                        className="text-danger"
-                        startContent={
-                          <Trash2 className={UI_ICON_INHERIT_CLASS} strokeWidth={UI_ICON_STROKE} />
-                        }
-                      >
-                        删除
-                      </DropdownItem>
-                    </DropdownMenu>
-                  </Dropdown>
+                        <DropdownItem
+                          key="duplicate"
+                          startContent={
+                            <Copy className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />
+                          }
+                        >
+                          复制为新简历
+                        </DropdownItem>
+                        <DropdownItem
+                          key="rename"
+                          startContent={
+                            <Pencil className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />
+                          }
+                        >
+                          重命名
+                        </DropdownItem>
+                        <DropdownItem
+                          key="delete"
+                          color="danger"
+                          className="text-danger"
+                          startContent={
+                            <Trash2
+                              className={UI_ICON_INHERIT_CLASS}
+                              strokeWidth={UI_ICON_STROKE}
+                            />
+                          }
+                        >
+                          删除
+                        </DropdownItem>
+                      </DropdownMenu>
+                    </Dropdown>
+                  </div>
                 </li>
               )
             })}

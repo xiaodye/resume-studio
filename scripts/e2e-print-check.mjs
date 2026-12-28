@@ -161,6 +161,69 @@ async function run() {
     await page.goto(url, { waitUntil: 'networkidle' })
     const defaultResumeLink = page.getByRole('link', { name: /默认示例简历/ })
     await defaultResumeLink.waitFor({ state: 'visible' })
+
+    // 0. Verify dashboard live read-only A4 thumbnail rendering, real paper scale fit, zero editability, responsive mobile fit, and @page isolation
+    const auditDashboardViewport = async (label) => {
+      const audit = await page.evaluate(() => {
+        const thumbPaper = document.querySelector('.resume-paper.read-only')
+        const thumbContainer = thumbPaper?.closest('[aria-hidden="true"]')
+        const containerRect = thumbContainer?.getBoundingClientRect()
+        const paperRect = thumbPaper?.getBoundingClientRect()
+        return {
+          hasReadOnlyPaper: Boolean(thumbPaper),
+          editableCount: document.querySelectorAll('[contenteditable="true"]').length,
+          nestedAnchorCount: thumbPaper ? thumbPaper.querySelectorAll('a').length : -1,
+          hasPageRule: document.getElementById('page-rule') !== null,
+          hasHorizontalOverflow: document.documentElement.scrollWidth > window.innerWidth,
+          containerWidth: containerRect?.width ?? 0,
+          containerHeight: containerRect?.height ?? 0,
+          scaledPaperWidth: paperRect?.width ?? 0,
+        }
+      })
+      assert.equal(
+        audit.hasReadOnlyPaper,
+        true,
+        `[${label}] Dashboard must render read-only A4 paper`,
+      )
+      assert.equal(
+        audit.editableCount,
+        0,
+        `[${label}] Dashboard thumbnails must not be contenteditable`,
+      )
+      assert.equal(
+        audit.nestedAnchorCount,
+        0,
+        `[${label}] Dashboard thumbnails must not render nested <a>`,
+      )
+      assert.equal(
+        audit.hasPageRule,
+        false,
+        `[${label}] Dashboard must not inject editor @page style`,
+      )
+      assert.equal(
+        audit.hasHorizontalOverflow,
+        false,
+        `[${label}] Dashboard thumbnail grid must not cause horizontal overflow`,
+      )
+      const expectedA4Ratio = 210 / 297
+      const actualThumbRatio = audit.containerWidth / audit.containerHeight
+      assert.ok(
+        Math.abs(actualThumbRatio - expectedA4Ratio) < 0.03,
+        `[${label}] Thumbnail aspect ratio drift: got ${actualThumbRatio}, expected ${expectedA4Ratio}`,
+      )
+      assert.ok(
+        Math.abs(audit.scaledPaperWidth - audit.containerWidth) <= 2,
+        `[${label}] Scaled read-only paper width (${audit.scaledPaperWidth}) did not match container (${audit.containerWidth})`,
+      )
+    }
+
+    await auditDashboardViewport('desktop-1440')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.waitForTimeout(100)
+    await auditDashboardViewport('mobile-390')
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.waitForTimeout(100)
+
     await defaultResumeLink.click()
     await page.waitForSelector('#resume')
 

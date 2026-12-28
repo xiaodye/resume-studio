@@ -444,18 +444,40 @@
 }
 
 /* Hyperlinks */
-.resume-paper a {
+.resume-paper a,
+.resume-paper .resume-link-readonly {
   color: var(--brand);
   text-decoration: underline;
   text-decoration-color: rgba(24, 62, 89, 0.42);
   text-decoration-color: color-mix(in srgb, var(--brand) 45%, transparent);
   text-decoration-thickness: 0.6pt;
   text-underline-offset: 1.6pt;
+}
+
+.resume-paper a {
   cursor: pointer;
 }
 
 .resume-paper a:hover {
   text-decoration-color: var(--brand);
+}
+
+/* Pure read-only thumbnail mode on dashboard cards */
+.resume-paper.read-only {
+  box-shadow: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+.resume-paper.read-only .logo-slot {
+  cursor: default;
+  outline: none;
+  background: none;
+}
+
+.resume-paper.read-only .portrait-area.empty,
+.resume-paper.read-only .school-badge[data-empty='true'] {
+  display: none;
 }
 
 @media print {
