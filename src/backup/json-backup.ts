@@ -1,3 +1,4 @@
+import { DEFAULT_UNTITLED_RESUME_TITLE, normalizeResumeTitle } from '@/domain/resume-record'
 import {
   type ResumeDocument,
   type ResumeRecord,
@@ -10,6 +11,7 @@ const ILLEGAL_FILENAME_CHARS_RE = /[\\/:*?"<>|\s]+/g
 
 export interface WorkspaceBackupSummary {
   name: string
+  title?: string
   updatedAt: string
 }
 
@@ -60,9 +62,32 @@ export function formatBackupUpdatedAt(isoString: string): string {
   return `${year}-${month}-${day} ${hours}:${minutes}`
 }
 
-export function buildBackupFilename(doc: ResumeDocument, date: Date = new Date()): string {
-  const safeName = sanitizeBackupName(richTextToPlainText(doc.header.name))
+export function buildBackupFilename(
+  doc: ResumeDocument,
+  date: Date = new Date(),
+  title?: string,
+): string {
+  const identifier = normalizeResumeTitle(title ?? '') ?? richTextToPlainText(doc.header.name)
+  const safeName = sanitizeBackupName(identifier)
   return `${safeName}-简历备份-${formatBackupTimestamp(date)}.json`
+}
+
+export function resolveImportedResumeTitle(options: {
+  backupTitle?: string
+  document: ResumeDocument
+  filename?: string
+}): string {
+  const fromBackupTitle = normalizeResumeTitle(options.backupTitle ?? '')
+  if (fromBackupTitle) return fromBackupTitle
+
+  const fromName = normalizeResumeTitle(richTextToPlainText(options.document.header.name))
+  if (fromName) return fromName
+
+  const stem = (options.filename ?? '').replace(/\.json$/i, '')
+  const fromFilename = normalizeResumeTitle(stem)
+  if (fromFilename) return fromFilename
+
+  return DEFAULT_UNTITLED_RESUME_TITLE
 }
 
 export function serializeWorkspaceBackup(workspace: WorkspaceStoreData): string {
@@ -104,11 +129,16 @@ export function parseWorkspaceBackupJson(rawText: string): ParseWorkspaceBackupR
   }
 
   const name = richTextToPlainText(result.data.draft.document.header.name).trim() || '未命名'
+  const normalizedTitle = normalizeResumeTitle(result.data.title ?? '') ?? undefined
   return {
     ok: true,
-    workspace: result.data,
+    workspace: {
+      ...result.data,
+      ...(normalizedTitle ? { title: normalizedTitle } : {}),
+    },
     summary: {
       name,
+      title: normalizedTitle,
       updatedAt: result.data.draft.updatedAt,
     },
   }
@@ -144,9 +174,10 @@ export function exportResumeRecordBackup(
   record: ResumeRecord,
   onDownloadFile?: (filename: string, content: string) => void,
 ): string {
-  const filename = buildBackupFilename(record.document)
+  const filename = buildBackupFilename(record.document, new Date(), record.title)
   const content = serializeWorkspaceBackup({
     schemaVersion: 1,
+    title: record.title,
     draft: {
       document: record.document,
       settings: record.settings,

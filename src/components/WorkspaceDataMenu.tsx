@@ -271,6 +271,12 @@ export function WorkspaceDataMenu({
                 </p>
                 {pendingImport ? (
                   <div className="rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface-subtle)] px-3 py-2 text-sm text-[var(--ui-ink)]">
+                    {pendingImport.summary.title ? (
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <span className="text-xs text-[var(--ui-ink-muted)]">简历标题</span>
+                        <span className="text-xs font-medium">{pendingImport.summary.title}</span>
+                      </div>
+                    ) : null}
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs text-[var(--ui-ink-muted)]">简历姓名</span>
                       <span className="text-xs font-medium">{pendingImport.summary.name}</span>
