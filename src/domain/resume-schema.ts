@@ -196,6 +196,7 @@ export const resumeSnapshotSchema = z.object({
 
 export const workspaceStoreSchema = z.object({
   schemaVersion: z.literal(1),
+  title: z.string().optional(),
   draft: resumeSnapshotSchema,
 })
 

@@ -16,13 +16,20 @@ import {
   Pencil,
   Plus,
   Trash2,
+  Upload,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { type ChangeEvent, useEffect, useRef, useState } from 'react'
 
-import { exportResumeRecordBackup, formatBackupUpdatedAt } from '@/backup/json-backup'
+import {
+  exportResumeRecordBackup,
+  formatBackupUpdatedAt,
+  readWorkspaceBackupFile,
+  resolveImportedResumeTitle,
+} from '@/backup/json-backup'
 import { DeleteResumeModal, RenameResumeModal } from '@/components/DashboardModals'
 import { ResumeThumbnailPreview } from '@/components/ResumeThumbnailPreview'
 import {
+  CONTROL_BTN_CLASS,
   PRIMARY_BTN_CLASS,
   UI_ICON_CLASS,
   UI_ICON_INHERIT_CLASS,
@@ -43,8 +50,10 @@ export function ResumeDashboardPage({ repository, onDownloadFile }: ResumeDashbo
   const [loading, setLoading] = useState(true)
   const [health, setHealth] = useState<RepositoryHealth>(() => repository.getHealth())
   const [creating, setCreating] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [renamingRecord, setRenamingRecord] = useState<ResumeRecord | null>(null)
   const [deletingRecord, setDeletingRecord] = useState<ResumeRecord | null>(null)
+  const importInputRef = useRef<HTMLInputElement | null>(null)
 
   const refreshRecords = async () => {
     const list = await repository.list()
@@ -140,6 +149,65 @@ export function ResumeDashboardPage({ repository, onDownloadFile }: ResumeDashbo
     })
   }
 
+  const handleTriggerImportJson = () => {
+    if (loading || importing) return
+    importInputRef.current?.click()
+  }
+
+  const handleImportJsonFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || importing) return
+
+    setImporting(true)
+    const parsed = await readWorkspaceBackupFile(file)
+    if (!parsed.ok) {
+      addToast({
+        title: '导入 JSON 简历失败',
+        description: parsed.error,
+        color: 'danger',
+      })
+      setImporting(false)
+      return
+    }
+
+    const importedTitle = resolveImportedResumeTitle({
+      backupTitle: parsed.workspace.title,
+      document: parsed.workspace.draft.document,
+      filename: file.name,
+    })
+
+    try {
+      const created = await repository.create({
+        title: importedTitle,
+        document: parsed.workspace.draft.document,
+        settings: parsed.workspace.draft.settings,
+      })
+      await refreshRecords()
+      const currentHealth = repository.getHealth()
+      if (currentHealth.degraded) {
+        addToast({
+          title: '已导入为新简历，但未能写入本机存储',
+          description: `「${created.title}」当前仅在会话内生效，请及时导出 JSON 备份`,
+          color: 'warning',
+        })
+      } else {
+        addToast({
+          title: '已导入为新简历',
+          description: created.title,
+          color: 'success',
+        })
+      }
+    } catch {
+      addToast({
+        title: '导入 JSON 简历失败',
+        description: '保存新简历时出现错误，请稍后重试',
+        color: 'danger',
+      })
+    }
+    setImporting(false)
+  }
+
   const handleConfirmDelete = async (record: ResumeRecord) => {
     try {
       await repository.remove(record.id)
@@ -181,6 +249,21 @@ export function ResumeDashboardPage({ repository, onDownloadFile }: ResumeDashbo
         </div>
 
         <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="bordered"
+            className={`${CONTROL_BTN_CLASS} px-2.5 sm:px-3`}
+            isDisabled={loading || importing}
+            isLoading={importing}
+            startContent={
+              !importing ? (
+                <Upload className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />
+              ) : undefined
+            }
+            onPress={handleTriggerImportJson}
+          >
+            导入 JSON 为新简历
+          </Button>
           <Button
             size="sm"
             className={`${PRIMARY_BTN_CLASS} px-3`}
@@ -236,9 +319,9 @@ export function ResumeDashboardPage({ repository, onDownloadFile }: ResumeDashbo
             </div>
             <h3 className="m-0 text-base font-medium text-[var(--ui-ink)]">还没有简历</h3>
             <p className="m-0 mt-1.5 text-xs text-[var(--ui-ink-muted)]">
-              基于默认 A4 模板新建一份简历，开始编辑与导出 PDF
+              基于默认 A4 模板新建一份简历，或直接导入单份 JSON 备份文件
             </p>
-            <div className="mt-5 flex justify-center">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               <Button
                 size="sm"
                 className={`${PRIMARY_BTN_CLASS} px-4`}
@@ -251,6 +334,21 @@ export function ResumeDashboardPage({ repository, onDownloadFile }: ResumeDashbo
                 onPress={() => void handleCreateResume()}
               >
                 新建简历
+              </Button>
+              <Button
+                size="sm"
+                variant="bordered"
+                className={`${CONTROL_BTN_CLASS} px-4`}
+                isDisabled={loading || importing}
+                isLoading={importing}
+                startContent={
+                  !importing ? (
+                    <Upload className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />
+                  ) : undefined
+                }
+                onPress={handleTriggerImportJson}
+              >
+                导入 JSON 为新简历
               </Button>
             </div>
           </div>
@@ -352,6 +450,15 @@ export function ResumeDashboardPage({ repository, onDownloadFile }: ResumeDashbo
           </ul>
         )}
       </main>
+
+      <input
+        ref={importInputRef}
+        type="file"
+        accept=".json,application/json"
+        aria-label="选择要导入的 JSON 简历文件"
+        className="hidden"
+        onChange={handleImportJsonFileChange}
+      />
 
       <RenameResumeModal
         key={renamingRecord?.id ?? 'rename-closed'}

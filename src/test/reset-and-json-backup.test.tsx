@@ -2,7 +2,10 @@ import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { buildBackupFilename } from '@/backup/json-backup'
 import { createDefaultWorkspaceData } from '@/domain/default-template'
+import { createDefaultResumeRecord } from '@/domain/resume-record'
+import { createMemoryResumeRepository } from '@/store/resume-repository'
 import { WORKSPACE_STORAGE_KEY, createMemoryStorage } from '@/store/storage'
 import { renderEditorApp } from '@/test/render-app'
 
@@ -163,8 +166,15 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
   it('exports formatted JSON backup after flushing pending edits with sanitized filename, empty-name fallback, and modal quick export', async () => {
     const user = userEvent.setup()
     const downloads: Array<{ filename: string; content: string }> = []
+    const record = createDefaultResumeRecord({
+      id: 'export-test-1',
+      title: '张/三: 测试*',
+    })
+    const repository = createMemoryResumeRepository({ initialRecords: [record] })
 
-    const { repository, resumeId } = await renderEditorApp({
+    const { resumeId } = await renderEditorApp({
+      repository,
+      resumeId: 'export-test-1',
       debounceMs: 5000,
       onDownloadFile: (filename, content) => {
         downloads.push({ filename, content })
@@ -174,7 +184,7 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const nameEl = within(paper).getByLabelText('姓名')
 
-    // Edit name with illegal filename chars and spaces (not yet flushed due to 5000ms debounce)
+    // Edit name (not yet flushed due to 5000ms debounce)
     setEditableText(nameEl, '张/三: 测试*')
     expect((await repository.get(resumeId))?.document.header.name).toEqual([
       { type: 'text', text: '林沐' },
@@ -190,27 +200,32 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
 
     expect(downloads).toHaveLength(1)
     expect(downloads[0]!.filename).toMatch(/^张-三-测试-简历备份-\d{8}-\d{4}\.json$/)
-    // Pretty-printed with 2 spaces
+    // Pretty-printed with 2 spaces and carries optional v1 title
     expect(downloads[0]!.content).toContain('\n  "schemaVersion": 1,')
     const exported = JSON.parse(downloads[0]!.content) as {
       schemaVersion: number
+      title?: string
       draft: { document: unknown; settings: unknown; updatedAt: string }
     }
     expect(exported.schemaVersion).toBe(1)
+    expect(exported.title).toBe('张/三: 测试*')
     expect(exported.draft.document).toEqual(flushed?.document)
     expect(exported.draft.settings).toEqual(flushed?.settings)
 
     expect(await screen.findByText(/已导出 JSON 备份/)).toBeInTheDocument()
 
-    // Empty name falls back to 未命名 and modal quick export button works too
-    setEditableText(nameEl, '   ')
+    // Empty name & empty title falls back to 未命名 and modal quick export button works too
+    const blankDoc = structuredClone(flushed!.document)
+    blankDoc.header.name = [{ type: 'text', text: '   ' }]
+    expect(buildBackupFilename(blankDoc)).toMatch(/^未命名-简历备份-\d{8}-\d{4}\.json$/)
+
     await user.click(screen.getByRole('button', { name: '数据' }))
     await user.click(screen.getByRole('menuitem', { name: '还原原始模板' }))
     const dialog = await screen.findByRole('dialog', { name: '还原原始模板' })
     await user.click(within(dialog).getByRole('button', { name: /先导出 JSON 备份/ }))
 
     expect(downloads).toHaveLength(2)
-    expect(downloads[1]!.filename).toMatch(/^未命名-简历备份-\d{8}-\d{4}\.json$/)
+    expect(downloads[1]!.filename).toMatch(/^张-三-测试-简历备份-\d{8}-\d{4}\.json$/)
   })
 
   it('round-trips export -> modify -> import with confirmation modal, cancel, same-file re-import, lossless restore, and undo clearing', async () => {
@@ -264,7 +279,8 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     await user.upload(fileInput, backupFile)
 
     const cancelDialog = await screen.findByRole('dialog', { name: '导入 JSON 备份' })
-    expect(within(cancelDialog).getByText(/备份恢复测试/)).toBeInTheDocument()
+    expect(within(cancelDialog).getByText('备份恢复测试')).toBeInTheDocument()
+    expect(within(cancelDialog).getByText('备份恢复测试的简历')).toBeInTheDocument()
     expect(within(cancelDialog).getByText(/2026/)).toBeInTheDocument()
     expect(within(cancelDialog).getByText(/建议先导出/)).toBeInTheDocument()
     expect(
