@@ -18,8 +18,7 @@ import {
   type WorkspaceBackupSummary,
   exportResumeRecordBackup,
   formatBackupUpdatedAt,
-  parseWorkspaceBackupJson,
-  readTextFile,
+  readWorkspaceBackupFile,
 } from '@/backup/json-backup'
 import { BackupHintBanner } from '@/components/BackupHintBanner'
 import {
@@ -68,19 +67,7 @@ export function WorkspaceDataMenu({
     event.target.value = ''
     if (!file) return
 
-    let rawText: string
-    try {
-      rawText = await readTextFile(file)
-    } catch {
-      addToast({
-        title: '导入 JSON 备份失败',
-        description: '无法读取所选文件，请重试',
-        color: 'danger',
-      })
-      return
-    }
-
-    const parsed = parseWorkspaceBackupJson(rawText)
+    const parsed = await readWorkspaceBackupFile(file)
     if (!parsed.ok) {
       addToast({
         title: '导入 JSON 备份失败',

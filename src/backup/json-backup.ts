@@ -130,12 +130,10 @@ export function parseWorkspaceBackupJson(rawText: string): ParseWorkspaceBackupR
 
   const name = richTextToPlainText(result.data.draft.document.header.name).trim() || '未命名'
   const normalizedTitle = normalizeResumeTitle(result.data.title ?? '') ?? undefined
+  const { title: _rawTitle, ...baseWorkspace } = result.data
   return {
     ok: true,
-    workspace: {
-      ...result.data,
-      ...(normalizedTitle ? { title: normalizedTitle } : {}),
-    },
+    workspace: normalizedTitle ? { ...baseWorkspace, title: normalizedTitle } : baseWorkspace,
     summary: {
       name,
       title: normalizedTitle,
@@ -154,6 +152,16 @@ export function readTextFile(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error ?? new Error('读取文件失败'))
     reader.readAsText(file, 'utf-8')
   })
+}
+
+export async function readWorkspaceBackupFile(file: File): Promise<ParseWorkspaceBackupResult> {
+  let rawText: string
+  try {
+    rawText = await readTextFile(file)
+  } catch {
+    return { ok: false, error: '无法读取所选文件，请重试' }
+  }
+  return parseWorkspaceBackupJson(rawText)
 }
 
 export function triggerJsonDownload(filename: string, content: string): void {

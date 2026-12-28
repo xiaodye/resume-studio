@@ -51,6 +51,9 @@ describe('Multi-Resume Management - Slice 05 Single-Resume JSON Import/Export an
     expect(await screen.findByText(/已导入为新简历/)).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /2026 社招 · 资深前端/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /现有主简历/ })).toBeInTheDocument()
+    const importedTitled = (await repository.list()).find((r) => r.title === '2026 社招 · 资深前端')
+    expect(importedTitled?.document.header.name).toEqual([{ type: 'text', text: '林青' }])
+    expect(importedTitled?.settings.brandColor).toBe('#2d5a4c')
 
     // 2. Import a legacy v1 JSON WITHOUT `title` -> falls back to paper name
     const legacyPayload = createDefaultWorkspaceData('2026-12-24T08:00:00.000Z')
@@ -172,7 +175,7 @@ describe('Multi-Resume Management - Slice 05 Single-Resume JSON Import/Export an
     expect(exported.title).toBe('字节前端 · 核心版')
     expect(exported.draft.document.header.name[0]?.text).toBe('陈字节')
 
-    // 2. Overwrite-import on Resume A affects ONLY Resume A (keeps Resume A's title and leaves Resume B untouched)
+    // 2. Overwrite-import on Resume A (even with a title-bearing backup) affects ONLY Resume A's content/settings, preserves Resume A's title, and leaves Resume B untouched
     const replacement = createDefaultWorkspaceData('2026-12-28T11:00:00.000Z')
     replacement.draft.document.header.name = [{ type: 'text', text: '覆盖后的甲' }]
     replacement.draft.settings = { ...replacement.draft.settings, fontSize: 11.4 }
@@ -180,7 +183,9 @@ describe('Multi-Resume Management - Slice 05 Single-Resume JSON Import/Export an
     const editorFileInput = screen.getByLabelText('选择 JSON 备份文件') as HTMLInputElement
     await user.upload(
       editorFileInput,
-      new File([JSON.stringify(replacement)], 'replace-a.json', { type: 'application/json' }),
+      new File([JSON.stringify({ ...replacement, title: '外部备份标题' })], 'replace-a.json', {
+        type: 'application/json',
+      }),
     )
     const importDialog = await screen.findByRole('dialog', { name: '导入 JSON 备份' })
     await user.click(within(importDialog).getByRole('button', { name: '确认导入' }))

@@ -23,8 +23,7 @@ import { type ChangeEvent, useEffect, useRef, useState } from 'react'
 import {
   exportResumeRecordBackup,
   formatBackupUpdatedAt,
-  parseWorkspaceBackupJson,
-  readTextFile,
+  readWorkspaceBackupFile,
   resolveImportedResumeTitle,
 } from '@/backup/json-backup'
 import { DeleteResumeModal, RenameResumeModal } from '@/components/DashboardModals'
@@ -161,20 +160,7 @@ export function ResumeDashboardPage({ repository, onDownloadFile }: ResumeDashbo
     if (!file || importing) return
 
     setImporting(true)
-    let rawText: string
-    try {
-      rawText = await readTextFile(file)
-    } catch {
-      addToast({
-        title: '导入 JSON 简历失败',
-        description: '无法读取所选文件，请重试',
-        color: 'danger',
-      })
-      setImporting(false)
-      return
-    }
-
-    const parsed = parseWorkspaceBackupJson(rawText)
+    const parsed = await readWorkspaceBackupFile(file)
     if (!parsed.ok) {
       addToast({
         title: '导入 JSON 简历失败',
@@ -353,6 +339,7 @@ export function ResumeDashboardPage({ repository, onDownloadFile }: ResumeDashbo
                 size="sm"
                 variant="bordered"
                 className={`${CONTROL_BTN_CLASS} px-4`}
+                isDisabled={loading || importing}
                 isLoading={importing}
                 startContent={
                   !importing ? (
