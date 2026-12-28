@@ -102,7 +102,11 @@ describe('Multi-Resume Management - Slice 02 Dashboard CRUD and Empty State', ()
     setEditableText(within(copyPaper).getByLabelText('姓名'), '赵前端-定向修改')
     await user.click(screen.getByRole('button', { name: '返回管理页' }))
 
-    // Original remains completely untouched
+    // Copy edit persisted and original remains completely untouched
+    const updatedList = await repository.list()
+    const persistedCopy = updatedList.find((r) => r.title === '前端核心版 (副本)')
+    expect(persistedCopy?.document.header.name).toEqual([{ type: 'text', text: '赵前端-定向修改' }])
+
     await user.click(await screen.findByRole('link', { name: /^前端核心版(?! \(副本\))/ }))
     const originalPaper = await screen.findByRole('article', { name: '可编辑简历' })
     expect(within(originalPaper).getByLabelText('姓名').textContent).toBe('赵前端')
@@ -198,6 +202,7 @@ describe('Multi-Resume Management - Slice 02 Dashboard CRUD and Empty State', ()
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
+    expect(await screen.findByText(/已删除简历/)).toBeInTheDocument()
     expect(await screen.findByText(/还没有简历/)).toBeInTheDocument()
     expect(await repository.list()).toEqual([])
 

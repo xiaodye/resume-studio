@@ -16,12 +16,10 @@ import { type ChangeEvent, useRef, useState } from 'react'
 
 import {
   type WorkspaceBackupSummary,
-  buildBackupFilename,
+  exportResumeRecordBackup,
   formatBackupUpdatedAt,
   parseWorkspaceBackupJson,
   readTextFile,
-  serializeWorkspaceBackup,
-  triggerJsonDownload,
 } from '@/backup/json-backup'
 import { BackupHintBanner } from '@/components/BackupHintBanner'
 import {
@@ -32,7 +30,7 @@ import {
   UI_ICON_STROKE,
 } from '@/components/sidebar/ui-classes'
 import { type WorkspaceStoreData } from '@/domain/resume-schema'
-import { type WorkspaceController, toWorkspaceStoreData } from '@/store/workspace-store'
+import { type WorkspaceController } from '@/store/workspace-store'
 
 export interface WorkspaceDataMenuProps {
   controller: WorkspaceController
@@ -57,14 +55,7 @@ export function WorkspaceDataMenu({
   const handleExportJsonBackup = async () => {
     onBlurActiveElement()
     await controller.flush()
-    const currentRecord = controller.store.state.record
-    const filename = buildBackupFilename(currentRecord.document)
-    const content = serializeWorkspaceBackup(toWorkspaceStoreData(currentRecord))
-    if (onDownloadFile) {
-      onDownloadFile(filename, content)
-    } else {
-      triggerJsonDownload(filename, content)
-    }
+    const filename = exportResumeRecordBackup(controller.store.state.record, onDownloadFile)
     addToast({
       title: '已导出 JSON 备份',
       description: filename,
