@@ -66,7 +66,7 @@ function buildTestRouter(options: {
   })
 }
 
-export async function renderFullApp(options?: RenderAppOptions) {
+function resolveTestRepository(options?: RenderAppOptions) {
   const storage = options?.storage ?? createMemoryStorage()
   const repository =
     options?.repository ??
@@ -74,6 +74,11 @@ export async function renderFullApp(options?: RenderAppOptions) {
       legacyStorage: storage,
       now: options?.now,
     })
+  return { storage, repository }
+}
+
+export async function renderFullApp(options?: RenderAppOptions) {
+  const { storage, repository } = resolveTestRepository(options)
 
   const router = buildTestRouter({
     repository,
@@ -98,13 +103,7 @@ export async function renderFullApp(options?: RenderAppOptions) {
 export async function renderEditorApp(
   options?: Omit<RenderAppOptions, 'initialPath'> & { resumeId?: string },
 ) {
-  const storage = options?.storage ?? createMemoryStorage()
-  const repository =
-    options?.repository ??
-    createMemoryResumeRepository({
-      legacyStorage: storage,
-      now: options?.now,
-    })
+  const { storage, repository } = resolveTestRepository(options)
 
   await repository.initialize()
   let targetId = options?.resumeId

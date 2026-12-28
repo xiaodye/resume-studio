@@ -106,7 +106,6 @@ export interface WorkspaceControllerOptions {
   repository: ResumeRepository
   debounceMs?: number
   now?: () => string
-  initialSaveStatus?: SaveStatus
 }
 
 export interface BulletUndoStatus {
@@ -179,12 +178,7 @@ function updateRecordSettings(
   }
 }
 
-function resolveInitialSaveStatus(
-  record: ResumeRecord,
-  repository: ResumeRepository,
-  explicit?: SaveStatus,
-): SaveStatus {
-  if (explicit) return explicit
+function resolveInitialSaveStatus(record: ResumeRecord, repository: ResumeRepository): SaveStatus {
   const health = repository.getHealth()
   if (health.degraded) {
     return {
@@ -209,7 +203,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions) {
   const store = createStore<WorkspaceRuntimeState>({
     record: initialRecord,
     revision: 1,
-    saveStatus: resolveInitialSaveStatus(initialRecord, repository, options.initialSaveStatus),
+    saveStatus: resolveInitialSaveStatus(initialRecord, repository),
     textUndoStack: [],
     selection: createInitialSelection(initialRecord.document),
     educationUndoStack: [],
@@ -238,54 +232,56 @@ export function createWorkspaceController(options: WorkspaceControllerOptions) {
 
     const execute = async (): Promise<boolean> => {
       let lastSucceeded = true
-      do {
-        needsAnotherWrite = false
-        const targetSeq = saveSeq
-        const recordToSave = store.state.record
-        try {
-          await repository.save(recordToSave)
-          const health = repository.getHealth()
-          if (health.degraded) {
+      try {
+        do {
+          needsAnotherWrite = false
+          const targetSeq = saveSeq
+          const recordToSave = store.state.record
+          try {
+            await repository.save(recordToSave)
+            const health = repository.getHealth()
+            if (health.degraded) {
+              lastSucceeded = false
+              store.setState((prev) => ({
+                ...prev,
+                saveStatus: {
+                  kind: 'degraded',
+                  message: health.reason ?? DEFAULT_SAVE_FAILED_MESSAGE,
+                  updatedAt: recordToSave.updatedAt,
+                },
+              }))
+            } else {
+              lastSucceeded = true
+              if (saveSeq === targetSeq && !hasPendingSave) {
+                store.setState((prev) => ({
+                  ...prev,
+                  saveStatus: {
+                    kind: 'saved',
+                    message: '已自动保存到本机',
+                    updatedAt: recordToSave.updatedAt,
+                  },
+                }))
+              }
+            }
+          } catch {
             lastSucceeded = false
             store.setState((prev) => ({
               ...prev,
               saveStatus: {
                 kind: 'degraded',
-                message: health.reason ?? DEFAULT_SAVE_FAILED_MESSAGE,
-                updatedAt: recordToSave.updatedAt,
+                message: DEFAULT_SAVE_FAILED_MESSAGE,
               },
             }))
-          } else {
-            lastSucceeded = true
-            if (saveSeq === targetSeq && !hasPendingSave) {
-              store.setState((prev) => ({
-                ...prev,
-                saveStatus: {
-                  kind: 'saved',
-                  message: '已自动保存到本机',
-                  updatedAt: recordToSave.updatedAt,
-                },
-              }))
-            }
           }
-        } catch {
-          lastSucceeded = false
-          store.setState((prev) => ({
-            ...prev,
-            saveStatus: {
-              kind: 'degraded',
-              message: DEFAULT_SAVE_FAILED_MESSAGE,
-            },
-          }))
-        }
-      } while (needsAnotherWrite)
+        } while (needsAnotherWrite)
+      } finally {
+        activeWritePromise = null
+      }
 
       return lastSucceeded
     }
 
-    const promise = execute().finally(() => {
-      activeWritePromise = null
-    })
+    const promise = execute()
     activeWritePromise = promise
     return promise
   }

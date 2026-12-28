@@ -279,4 +279,43 @@ describe('IndexedDBResumeRepository resilience & degradation', () => {
     expect(list.some((r) => r.id === 'corrupt-1')).toBe(false)
     expect(await reopened.get('corrupt-1')).toBeNull()
   })
+
+  it('degrades to memory session when a post-open IndexedDB write transaction fails and retains session data', async () => {
+    const idb = new IDBFactory()
+    const dbName = `resume-studio-write-fail-${Math.random().toString(36).slice(2)}`
+    const originalOpen = idb.open.bind(idb)
+    let failWrites = false
+
+    const wrappedIdb = {
+      open: (name: string, version?: number) => {
+        const req = originalOpen(name, version)
+        req.addEventListener('success', () => {
+          const db = req.result
+          const originalTx = db.transaction.bind(db)
+          db.transaction = ((storeNames: string | Iterable<string>, mode?: IDBTransactionMode) => {
+            if (failWrites && mode === 'readwrite') {
+              throw new DOMException('QuotaExceededError', 'QuotaExceededError')
+            }
+            return originalTx(storeNames, mode)
+          }) as typeof db.transaction
+        })
+        return req
+      },
+    } as unknown as IDBFactory
+
+    const repo = createIndexedDBResumeRepository({
+      dbName,
+      indexedDB: wrappedIdb,
+      now: createSequentialClock(),
+    })
+
+    await repo.initialize()
+    expect(repo.getHealth().degraded).toBe(false)
+
+    failWrites = true
+    const created = await repo.create({ title: '写入失败降级测试' })
+    expect(repo.getHealth().degraded).toBe(true)
+    expect((await repo.get(created.id))?.title).toBe('写入失败降级测试')
+    expect((await repo.list()).some((r) => r.id === created.id)).toBe(true)
+  })
 })

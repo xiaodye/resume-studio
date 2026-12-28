@@ -39,14 +39,19 @@ function EditorRouteLoader({ resumeId }: { resumeId: string }) {
     let active = true
 
     const load = async () => {
-      await activeRepository.initialize()
-      const found = await activeRepository.get(resumeId)
-      if (!active) return
-      if (!found) {
+      try {
+        await activeRepository.initialize()
+        const found = await activeRepository.get(resumeId)
+        if (!active) return
+        if (!found) {
+          setLoadState({ status: 'not-found' })
+          return
+        }
+        setLoadState({ status: 'ready', record: found })
+      } catch {
+        if (!active) return
         setLoadState({ status: 'not-found' })
-        return
       }
-      setLoadState({ status: 'ready', record: found })
     }
 
     void load()

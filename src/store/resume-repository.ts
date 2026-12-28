@@ -366,6 +366,7 @@ export function createIndexedDBResumeRepository(
           }
         }
 
+        let dbConfirmedInitialized = false
         try {
           const checkTx = db.transaction(META_STORE, 'readonly')
           const flag = await requestToPromise<MetaRow | undefined>(
@@ -374,6 +375,7 @@ export function createIndexedDBResumeRepository(
           await transactionToPromise(checkTx)
 
           if (flag?.value === true) {
+            dbConfirmedInitialized = true
             await readAllValidRecords(db)
             return {
               initialized: true,
@@ -398,6 +400,14 @@ export function createIndexedDBResumeRepository(
           }
         } catch {
           enterDegradedMode()
+          if (dbConfirmedInitialized) {
+            return {
+              initialized: true,
+              migratedLegacy: false,
+              degraded: true,
+              reason: degradedReason,
+            }
+          }
           const fallbackResult = await memoryFallback.initialize()
           return {
             ...fallbackResult,
@@ -445,18 +455,7 @@ export function createIndexedDBResumeRepository(
 
     async create(input?: CreateResumeInput): Promise<ResumeRecord> {
       const created = buildCreatedRecord(input, now)
-      syncRecordToFallback(created)
-      const db = await getDatabase()
-      if (!db) return cloneRecord(created)
-      try {
-        const tx = db.transaction(RESUMES_STORE, 'readwrite')
-        tx.objectStore(RESUMES_STORE).put(cloneRecord(created))
-        await transactionToPromise(tx)
-        return cloneRecord(created)
-      } catch {
-        enterDegradedMode()
-        return cloneRecord(created)
-      }
+      return this.save(created)
     },
 
     async save(record: ResumeRecord): Promise<ResumeRecord> {
