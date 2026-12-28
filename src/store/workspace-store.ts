@@ -28,6 +28,7 @@ import {
   createNewPersonalProjectEntry,
   createNewSubProject,
 } from '@/domain/entry-factories'
+import { normalizeResumeTitle } from '@/domain/resume-record'
 import {
   type BulletItem,
   type EducationEntry,
@@ -867,6 +868,32 @@ export function createWorkspaceController(options: WorkspaceControllerOptions) {
     return persistNow()
   }
 
+  const renameTitle = async (
+    rawTitle: string,
+  ): Promise<{ ok: true; title: string; changed: boolean } | { ok: false; error: string }> => {
+    const normalized = normalizeResumeTitle(rawTitle)
+    if (!normalized) {
+      return { ok: false, error: '简历标题不能为空' }
+    }
+    if (normalized === store.state.record.title) {
+      return { ok: true, title: normalized, changed: false }
+    }
+
+    const timestamp = now()
+    saveSeq += 1
+    store.setState((prev) => ({
+      ...prev,
+      record: {
+        ...prev.record,
+        title: normalized,
+        updatedAt: timestamp,
+      },
+      saveStatus: makeSavingStatus(timestamp),
+    }))
+    await persistNow()
+    return { ok: true, title: normalized, changed: true }
+  }
+
   const flush = (): Promise<boolean> => {
     if (hasPendingSave || saveTimer !== null) {
       return persistNow()
@@ -912,6 +939,7 @@ export function createWorkspaceController(options: WorkspaceControllerOptions) {
     clearPendingFocus,
     resetToDefaultTemplate,
     importWorkspace,
+    renameTitle,
     flush,
     dispose,
   }

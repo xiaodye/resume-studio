@@ -64,6 +64,10 @@ function EditorRouteLoader({ resumeId }: { resumeId: string }) {
     void navigate({ to: '/' })
   }
 
+  const handleNavigateToResume = (targetResumeId: string) => {
+    void navigate({ to: '/editor/$resumeId', params: { resumeId: targetResumeId } })
+  }
+
   if (loadState.status === 'loading') {
     return (
       <div className="flex min-h-screen items-center justify-center gap-2 bg-[var(--ui-bg)] text-sm text-[var(--ui-ink-muted)]">
@@ -109,6 +113,7 @@ function EditorRouteLoader({ resumeId }: { resumeId: string }) {
       debounceMs={debounceMs}
       now={now}
       onNavigateBack={handleNavigateBack}
+      onNavigateToResume={handleNavigateToResume}
       onOpenExternalUrl={onOpenExternalUrl}
       encodeImage={encodeImage}
       onPrint={onPrint}
