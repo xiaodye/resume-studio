@@ -444,13 +444,17 @@
 }
 
 /* Hyperlinks */
-.resume-paper a {
+.resume-paper a,
+.resume-paper .resume-link-readonly {
   color: var(--brand);
   text-decoration: underline;
   text-decoration-color: rgba(24, 62, 89, 0.42);
   text-decoration-color: color-mix(in srgb, var(--brand) 45%, transparent);
   text-decoration-thickness: 0.6pt;
   text-underline-offset: 1.6pt;
+}
+
+.resume-paper a {
   cursor: pointer;
 }
 

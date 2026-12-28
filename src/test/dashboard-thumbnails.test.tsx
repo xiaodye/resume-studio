@@ -17,6 +17,14 @@ describe('Multi-Resume Management - Slice 03 Live Read-Only A4 Thumbnails', () =
     })
     custom.document.header.name = [{ type: 'text', text: '林清歌' }]
     custom.document.header.target = [{ type: 'text', text: '求职意向：资深前端工程师' }]
+    custom.document.header.contacts[0]!.content = [
+      { type: 'text', text: '主页：' },
+      {
+        type: 'link',
+        href: 'https://github.com/example/resume',
+        children: [{ type: 'text', text: 'GitHub', bold: true }],
+      },
+    ]
     custom.document.header.photoDataUrl = 'data:image/png;base64,THUMBPHOTO'
     custom.settings = {
       ...custom.settings,
@@ -53,16 +61,19 @@ describe('Multi-Resume Management - Slice 03 Live Read-Only A4 Thumbnails', () =
     expect(document.getElementById('resume')).toBeNull()
     expect(document.getElementById('page-rule')).toBeNull()
 
-    // No contenteditable, no interactive logo buttons, no selection outlines inside thumbnails
+    // No contenteditable, no interactive logo buttons, no nested anchors, no selection outlines inside thumbnails
     for (const paper of papers) {
       expect(paper.querySelectorAll('[contenteditable="true"]')).toHaveLength(0)
       expect(paper.querySelectorAll('[role="button"]')).toHaveLength(0)
+      expect(paper.querySelectorAll('a')).toHaveLength(0)
       expect(paper.querySelectorAll('.selected')).toHaveLength(0)
     }
 
-    // First thumbnail faithfully reflects document content, theme colors, margins, and portrait photo
+    // First thumbnail faithfully reflects document content, hyperlinks (as non-interactive span), theme colors, margins, logos, and portrait photo
     const firstPaper = papers[0]!
     expect(firstPaper.textContent).toContain('林清歌')
+    expect(firstPaper.querySelector('.resume-link-readonly')?.textContent).toBe('GitHub')
+    expect(firstPaper.querySelectorAll('img.company-logo').length).toBeGreaterThanOrEqual(2)
     expect(firstPaper.style.getPropertyValue('--brand')).toBe('#225577')
     expect(firstPaper.style.getPropertyValue('--accent')).toBe('#cc4433')
     expect(firstPaper.style.getPropertyValue('--margin-x')).toBe('11mm')

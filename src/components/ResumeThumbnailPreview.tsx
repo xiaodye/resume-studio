@@ -2,8 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { ResumePaper } from '@/components/ResumePaper'
 import { type ResumeRecord } from '@/domain/resume-schema'
-
-const FALLBACK_A4_WIDTH_PX = 793.7
+import { FALLBACK_A4_WIDTH_PX } from '@/layout/paper-metrics'
 
 export interface ResumeThumbnailPreviewProps {
   record: ResumeRecord

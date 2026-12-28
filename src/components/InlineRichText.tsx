@@ -11,10 +11,11 @@ import {
   useRef,
 } from 'react'
 
-import { type InlineNode, type RichTextValue } from '@/domain/resume-schema'
+import { type InlineNode, type RichTextValue, type TextInlineNode } from '@/domain/resume-schema'
 import { useEditorActions } from '@/editor/EditorContext'
 import {
   isRichTextEmpty,
+  normalizeInlineNodes,
   parseElementToInlineNodes,
   renderInlineNodesToElement,
 } from '@/rich-text/inline-dom'
@@ -37,28 +38,22 @@ export interface InlineRichTextProps {
   readOnly?: boolean
 }
 
+function renderReadOnlyTextNode(node: TextInlineNode, key: number): ReactNode {
+  return node.bold ? <b key={key}>{node.text}</b> : <Fragment key={key}>{node.text}</Fragment>
+}
+
 function renderReadOnlyNodes(nodes: InlineNode[]): ReactNode[] {
-  return nodes.map((node, index) => {
+  return normalizeInlineNodes(nodes).map((node, index) => {
     if (node.type === 'break') {
       return <br key={index} />
     }
     if (node.type === 'text') {
-      return node.bold ? (
-        <b key={index}>{node.text}</b>
-      ) : (
-        <Fragment key={index}>{node.text}</Fragment>
-      )
+      return renderReadOnlyTextNode(node, index)
     }
     return (
-      <a key={index} href={node.href} tabIndex={-1}>
-        {node.children.map((child, childIdx) =>
-          child.bold ? (
-            <b key={childIdx}>{child.text}</b>
-          ) : (
-            <Fragment key={childIdx}>{child.text}</Fragment>
-          ),
-        )}
-      </a>
+      <span key={index} className="resume-link-readonly">
+        {node.children.map((child, childIdx) => renderReadOnlyTextNode(child, childIdx))}
+      </span>
     )
   })
 }
