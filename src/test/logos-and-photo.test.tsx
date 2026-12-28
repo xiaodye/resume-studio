@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { BUILTIN_LOGOS } from '@/assets/logo-catalog'
 import { computeProportionalSize } from '@/media/image-processor'
-import { renderFullApp } from '@/test/render-app'
+import { renderEditorApp } from '@/test/render-app'
 
 const FAKE_RESIZED_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
@@ -36,7 +36,7 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
 
   it('searches and replaces logos via modal (opened from paper click, keyboard, or sidebar), handles empty search, deletes logo into compact layout, and persists across reload', async () => {
     const user = userEvent.setup()
-    const { storage, unmount } = await renderFullApp({ debounceMs: 10 })
+    const { repository, unmount } = await renderEditorApp({ debounceMs: 10 })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
 
@@ -109,7 +109,7 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
     })
     unmount()
 
-    await renderFullApp({ storage })
+    await renderEditorApp({ repository })
     const reloadedPaper = screen.getByRole('article', { name: '可编辑简历' })
     expect(reloadedPaper.querySelector('.internship .company-bar')).toHaveClass('no-logo')
     expect(
@@ -120,7 +120,7 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
   it('validates custom logo upload MIME/size and resizes to 256px before storing', async () => {
     const user = userEvent.setup()
     const encodeImage = vi.fn(async (_file: File, _maxSide: number) => FAKE_RESIZED_PNG)
-    const { storage, unmount } = await renderFullApp({ debounceMs: 10, encodeImage })
+    const { repository, unmount } = await renderEditorApp({ debounceMs: 10, encodeImage })
 
     await user.click(screen.getByRole('button', { name: /选择 \/ 替换/ }))
     const dialog = await screen.findByRole('dialog')
@@ -183,7 +183,7 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
     })
     unmount()
 
-    await renderFullApp({ storage, encodeImage })
+    await renderEditorApp({ repository, encodeImage })
     const reloadedImg = screen
       .getByRole('article', { name: '可编辑简历' })
       .querySelector<HTMLImageElement>('.internship .company-bar img.company-logo')!
@@ -193,7 +193,7 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
   it('toggles portrait photo visibility, validates and uploads 720px photo (auto-enabling switch), deletes photo, and persists across reload', async () => {
     const user = userEvent.setup()
     const encodeImage = vi.fn(async (_file: File, _maxSide: number) => FAKE_RESIZED_PNG)
-    const { storage, unmount } = await renderFullApp({ debounceMs: 10, encodeImage })
+    const { repository, unmount } = await renderEditorApp({ debounceMs: 10, encodeImage })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const photoSwitch = screen.getByRole('switch', { name: /显示证件照/ })
@@ -246,7 +246,7 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
     })
     unmount()
 
-    await renderFullApp({ storage, encodeImage })
+    await renderEditorApp({ repository, encodeImage })
     const reloadedPaper = screen.getByRole('article', { name: '可编辑简历' })
     expect(reloadedPaper).not.toHaveClass('hide-photo')
     expect(within(reloadedPaper).getByAltText('个人照片')).toHaveAttribute('src', FAKE_RESIZED_PNG)

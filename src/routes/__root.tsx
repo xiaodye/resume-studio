@@ -2,12 +2,14 @@ import { HeroUIProvider, ToastProvider } from '@heroui/react'
 import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from '@tanstack/react-router'
 
 import { type ImageEncoder } from '@/media/image-processor'
-import { type WorkspaceControllerOptions } from '@/store/workspace-store'
+import { type ResumeRepository } from '@/store/resume-repository'
 
 import appCss from '../styles.css?url'
 
 export interface AppRouterContext {
-  workspaceOptions?: WorkspaceControllerOptions
+  repository?: ResumeRepository
+  debounceMs?: number
+  now?: () => string
   onOpenExternalUrl?: (url: string) => void
   encodeImage?: ImageEncoder
   onPrint?: () => void

@@ -1,5 +1,12 @@
 import { Button } from '@heroui/react'
-import { AlertTriangle, LoaderCircle, PanelLeftClose, PanelLeftOpen, Printer } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  LoaderCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Printer,
+} from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { useSelector } from '@tanstack/react-store'
 
@@ -17,21 +24,24 @@ import {
 } from '@/components/sidebar/ui-classes'
 import { WorkspaceDataMenu } from '@/components/WorkspaceDataMenu'
 import { type ExperienceRef, buildLogoTargetOptions, toExperienceKey } from '@/domain/logo-targets'
+import { type ResumeRecord } from '@/domain/resume-schema'
 import { EditorProvider, useEditorUiState } from '@/editor/EditorContext'
 import { usePaperLayout } from '@/layout/use-paper-layout'
 import { type ImageEncoder } from '@/media/image-processor'
-import { type StorageAdapter } from '@/store/storage'
+import { type ResumeRepository } from '@/store/resume-repository'
 import {
   type SaveStatusKind,
   canRestoreTopExperience,
   createWorkspaceController,
-  getActiveSnapshot,
   getBulletUndoStatus,
 } from '@/store/workspace-store'
 
 export interface ResumeWorkspaceAppProps {
-  storage?: StorageAdapter
+  record: ResumeRecord
+  repository: ResumeRepository
   debounceMs?: number
+  now?: () => string
+  onNavigateBack?: () => void
   onOpenExternalUrl?: (url: string) => void
   encodeImage?: ImageEncoder
   onPrint?: () => void
@@ -95,8 +105,11 @@ function EditorFeedbackToast() {
 }
 
 export function ResumeWorkspaceApp({
-  storage,
+  record: initialRecord,
+  repository,
   debounceMs,
+  now,
+  onNavigateBack,
   onOpenExternalUrl,
   encodeImage,
   onPrint,
@@ -104,12 +117,14 @@ export function ResumeWorkspaceApp({
 }: ResumeWorkspaceAppProps) {
   const [controller] = useState(() =>
     createWorkspaceController({
-      storage,
+      record: initialRecord,
+      repository,
       debounceMs,
+      now,
     }),
   )
 
-  const workspace = useSelector(controller.store, (state) => state.workspace)
+  const record = useSelector(controller.store, (state) => state.record)
   const revision = useSelector(controller.store, (state) => state.revision)
   const saveStatus = useSelector(controller.store, (state) => state.saveStatus)
   const selection = useSelector(controller.store, (state) => state.selection)
@@ -122,8 +137,7 @@ export function ResumeWorkspaceApp({
   const canUndoExperience = useSelector(controller.store, canRestoreTopExperience)
   const bulletUndoStatus = useSelector(controller.store, getBulletUndoStatus)
 
-  const activeSnapshot = getActiveSnapshot(workspace)
-  const { document: resumeDoc, settings } = activeSnapshot
+  const { document: resumeDoc, settings } = record
 
   const logoTargets = buildLogoTargetOptions(resumeDoc)
 
@@ -163,9 +177,15 @@ export function ResumeWorkspaceApp({
     setLogoModalTarget(null)
   }
 
+  const handleBackToDashboard = async () => {
+    blurActiveElement()
+    await controller.flush()
+    onNavigateBack?.()
+  }
+
   const handlePrintPdf = () => {
     blurActiveElement()
-    controller.flush()
+    void controller.flush()
     if (onPrint) {
       onPrint()
     } else if (typeof window !== 'undefined' && typeof window.print === 'function') {
@@ -175,7 +195,7 @@ export function ResumeWorkspaceApp({
 
   useEffect(() => {
     const handlePageHide = () => {
-      controller.flush()
+      void controller.flush()
     }
 
     window.addEventListener('pagehide', handlePageHide)
@@ -191,19 +211,32 @@ export function ResumeWorkspaceApp({
     <EditorProvider onUndoText={controller.undoText} onOpenExternalUrl={onOpenExternalUrl}>
       <div className="workbench-shell min-h-screen bg-[var(--ui-bg)] text-[var(--ui-ink)]">
         <header className="workbench-topbar no-print sticky top-0 z-20 flex min-h-14 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-[var(--ui-border)] bg-[var(--ui-surface)] px-4 py-2 sm:gap-x-4 sm:px-6 lg:flex-nowrap">
-          <div className="order-1 flex items-center gap-2 sm:gap-3">
+          <div className="order-1 flex min-w-0 items-center gap-2 sm:gap-3">
+            {onNavigateBack ? (
+              <Button
+                size="sm"
+                variant="bordered"
+                className={`${CONTROL_BTN_CLASS} min-w-0 px-2.5`}
+                aria-label="返回管理页"
+                startContent={<ArrowLeft className={UI_ICON_CLASS} strokeWidth={UI_ICON_STROKE} />}
+                onPress={handleBackToDashboard}
+              >
+                <span className="hidden sm:inline">返回管理页</span>
+              </Button>
+            ) : null}
+
             <span
               aria-hidden="true"
               className="grid size-8 shrink-0 place-items-center rounded-md bg-[var(--ui-accent)] text-sm font-medium text-white select-none"
             >
               简
             </span>
-            <div className="flex items-baseline gap-2">
-              <h1 className="m-0 text-base leading-none font-medium text-[var(--ui-ink)]">
-                简历工坊
+            <div className="flex min-w-0 items-baseline gap-2">
+              <h1 className="m-0 truncate text-base leading-none font-medium text-[var(--ui-ink)]">
+                {record.title}
               </h1>
-              <span className="hidden text-xs font-normal text-[var(--ui-ink-muted)] sm:inline">
-                Resume Studio
+              <span className="hidden shrink-0 text-xs font-normal text-[var(--ui-ink-muted)] sm:inline">
+                简历工坊
               </span>
             </div>
           </div>

@@ -199,6 +199,15 @@ export const workspaceStoreSchema = z.object({
   draft: resumeSnapshotSchema,
 })
 
+export const resumeRecordSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().trim().min(1),
+  document: resumeDocumentSchema,
+  settings: layoutSettingsSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
 export type TextInlineNode = z.infer<typeof textInlineNodeSchema>
 export type LinkInlineNode = z.infer<typeof linkInlineNodeSchema>
 export type BreakInlineNode = z.infer<typeof breakInlineNodeSchema>
@@ -216,3 +225,12 @@ export type ResumeDocument = z.infer<typeof resumeDocumentSchema>
 export type LayoutSettings = z.infer<typeof layoutSettingsSchema>
 export type ResumeSnapshot = z.infer<typeof resumeSnapshotSchema>
 export type WorkspaceStoreData = z.infer<typeof workspaceStoreSchema>
+export type ResumeRecord = z.infer<typeof resumeRecordSchema>
+
+export interface ResumeSummary {
+  id: string
+  title: string
+  target: string
+  createdAt: string
+  updatedAt: string
+}

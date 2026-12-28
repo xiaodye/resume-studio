@@ -31,7 +31,7 @@ import {
   UI_ICON_STROKE,
 } from '@/components/sidebar/ui-classes'
 import { type WorkspaceStoreData } from '@/domain/resume-schema'
-import { type WorkspaceController, getActiveSnapshot } from '@/store/workspace-store'
+import { type WorkspaceController, toWorkspaceStoreData } from '@/store/workspace-store'
 
 export interface WorkspaceDataMenuProps {
   controller: WorkspaceController
@@ -76,12 +76,12 @@ export function WorkspaceDataMenu({
   } | null>(null)
   const importInputRef = useRef<HTMLInputElement | null>(null)
 
-  const handleExportJsonBackup = () => {
+  const handleExportJsonBackup = async () => {
     onBlurActiveElement()
-    controller.flush()
-    const currentWorkspace = controller.store.state.workspace
-    const filename = buildBackupFilename(getActiveSnapshot(currentWorkspace).document)
-    const content = serializeWorkspaceBackup(currentWorkspace)
+    await controller.flush()
+    const currentRecord = controller.store.state.record
+    const filename = buildBackupFilename(currentRecord.document)
+    const content = serializeWorkspaceBackup(toWorkspaceStoreData(currentRecord))
     if (onDownloadFile) {
       onDownloadFile(filename, content)
     } else {
@@ -124,11 +124,11 @@ export function WorkspaceDataMenu({
     setPendingImport({ workspace: parsed.workspace, summary: parsed.summary })
   }
 
-  const handleConfirmImportBackup = () => {
+  const handleConfirmImportBackup = async () => {
     if (!pendingImport) return
     onBlurActiveElement()
     const { workspace: nextWorkspace, summary } = pendingImport
-    const persisted = controller.importWorkspace(nextWorkspace)
+    const persisted = await controller.importWorkspace(nextWorkspace)
     onWorkspaceReplaced()
     setPendingImport(null)
 
@@ -147,9 +147,9 @@ export function WorkspaceDataMenu({
     }
   }
 
-  const handleConfirmResetTemplate = () => {
+  const handleConfirmResetTemplate = async () => {
     onBlurActiveElement()
-    const persisted = controller.resetToDefaultTemplate()
+    const persisted = await controller.resetToDefaultTemplate()
     onWorkspaceReplaced()
     setIsResetModalOpen(false)
 

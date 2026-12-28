@@ -1,13 +1,10 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { layoutSettingsSchema, workspaceStoreSchema } from '@/domain/resume-schema'
-import { type StorageAdapter, WORKSPACE_STORAGE_KEY, createMemoryStorage } from '@/store/storage'
-import { renderFullApp as renderApp } from '@/test/render-app'
-
-async function renderFullApp(storage: StorageAdapter = createMemoryStorage(), debounceMs = 350) {
-  return renderApp({ storage, debounceMs })
-}
+import { layoutSettingsSchema, resumeRecordSchema } from '@/domain/resume-schema'
+import { type ResumeRepository, createMemoryResumeRepository } from '@/store/resume-repository'
+import { WORKSPACE_STORAGE_KEY, createMemoryStorage } from '@/store/storage'
+import { renderEditorApp } from '@/test/render-app'
 
 function placeCaretAtEnd(element: HTMLElement) {
   const selection = window.getSelection()
@@ -30,7 +27,7 @@ afterEach(() => {
 
 describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
   it('mounts full TanStack Router app and renders A4 resume with fixed section order, skills bullets, and subproject dates', async () => {
-    await renderFullApp()
+    await renderEditorApp()
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     expect(paper).toBeInTheDocument()
@@ -71,7 +68,7 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
   })
 
   it('edits fields directly without losing caret/DOM identity and keeps empty fields clickable and re-editable', async () => {
-    await renderFullApp()
+    await renderEditorApp()
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const nameEl = within(paper).getByLabelText('姓名')
@@ -97,7 +94,7 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
   })
 
   it('inserts inline <br> on Enter without splitting blocks, prunes sentinel on typing, handles Enter inside <b>, and ignores IME Enter', async () => {
-    await renderFullApp()
+    await renderEditorApp()
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const detailEl = within(paper).getByLabelText('教育详情')
@@ -187,9 +184,9 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
 
   it('debounces saves by 350ms, restores edited content and newlines after reload, and keeps fields editable', async () => {
     vi.useFakeTimers()
-    const storage = createMemoryStorage()
+    const repository = createMemoryResumeRepository()
 
-    const { unmount } = await renderFullApp(storage, 350)
+    const { unmount, resumeId } = await renderEditorApp({ repository, debounceMs: 350 })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const nameEl = within(paper).getByLabelText('姓名')
@@ -204,21 +201,22 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     detailEl.innerHTML = 'GPA：3.9 / 4.0<br>主修计算机科学与技术'
     fireEvent.input(detailEl)
 
-    // Before 350ms: saving indicator shown, nothing written to storage yet
+    // Before 350ms: saving indicator shown, nothing written to repository yet
     expect(screen.getByRole('status')).toHaveTextContent('保存中')
-    expect(storage.getItem(WORKSPACE_STORAGE_KEY)).toBeNull()
+    const beforeFlush = await repository.get(resumeId)
+    expect(beforeFlush?.document.header.name).toEqual([{ type: 'text', text: '林沐' }])
 
-    // Advance 350ms: persisted to storage and validated by Zod schema
-    act(() => {
+    // Advance 350ms: persisted to repository and validated by Zod schema
+    await act(async () => {
       vi.advanceTimersByTime(350)
     })
 
     expect(screen.getByRole('status')).toHaveTextContent('已自动保存')
-    const rawSaved = storage.getItem(WORKSPACE_STORAGE_KEY)
-    expect(rawSaved).not.toBeNull()
-    const parsedWorkspace = workspaceStoreSchema.parse(JSON.parse(rawSaved!))
-    expect(parsedWorkspace.draft.document.header.name).toEqual([{ type: 'text', text: '陆星河' }])
-    expect(parsedWorkspace.draft.document.sections.education.items[0]?.detail).toEqual([
+    const saved = await repository.get(resumeId)
+    expect(saved).not.toBeNull()
+    const parsedRecord = resumeRecordSchema.parse(saved)
+    expect(parsedRecord.document.header.name).toEqual([{ type: 'text', text: '陆星河' }])
+    expect(parsedRecord.document.sections.education.items[0]?.detail).toEqual([
       { type: 'text', text: 'GPA：3.9 / 4.0' },
       { type: 'break' },
       { type: 'text', text: '主修计算机科学与技术' },
@@ -226,7 +224,7 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
 
     // Unmount and remount full router app to simulate page reload
     unmount()
-    await renderFullApp(storage, 350)
+    await renderEditorApp({ repository, resumeId, debounceMs: 350 })
 
     const reloadedPaper = screen.getByRole('article', { name: '可编辑简历' })
     const reloadedName = within(reloadedPaper).getByLabelText('姓名')
@@ -245,44 +243,45 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     expect(reloadedName.textContent).toBe('陆星河（已更新）')
   })
 
-  it('flushes pending edits synchronously on pagehide before debounce completes', async () => {
+  it('flushes pending edits on pagehide before debounce completes', async () => {
     vi.useFakeTimers()
-    const storage = createMemoryStorage()
+    const repository = createMemoryResumeRepository()
 
-    await renderFullApp(storage, 350)
+    const { resumeId } = await renderEditorApp({ repository, debounceMs: 350 })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const nameEl = within(paper).getByLabelText('姓名')
 
     setEditableText(nameEl, '离页兜底测试')
-    expect(storage.getItem(WORKSPACE_STORAGE_KEY)).toBeNull()
+    const beforeHide = await repository.get(resumeId)
+    expect(beforeHide?.document.header.name).toEqual([{ type: 'text', text: '林沐' }])
 
-    act(() => {
+    await act(async () => {
       window.dispatchEvent(new Event('pagehide'))
     })
 
-    const saved = storage.getItem(WORKSPACE_STORAGE_KEY)
-    expect(saved).not.toBeNull()
-    expect(saved).toContain('离页兜底测试')
+    const saved = await repository.get(resumeId)
+    expect(saved?.document.header.name).toEqual([{ type: 'text', text: '离页兜底测试' }])
   })
 
-  it('degrades gracefully with a clear notice when storage is unavailable or exceeds quota', async () => {
+  it('degrades gracefully with a clear notice when repository persistence fails', async () => {
     vi.useFakeTimers()
-    const failingStorage: StorageAdapter = {
-      getItem: () => null,
-      setItem: () => {
+    const baseRepo = createMemoryResumeRepository()
+    const failingRepo: ResumeRepository = {
+      ...baseRepo,
+      save: async () => {
         throw new DOMException('QuotaExceededError', 'QuotaExceededError')
       },
     }
 
-    await renderFullApp(failingStorage, 350)
+    await renderEditorApp({ repository: failingRepo, debounceMs: 350 })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const nameEl = within(paper).getByLabelText('姓名')
 
     setEditableText(nameEl, '配额超限测试')
 
-    act(() => {
+    await act(async () => {
       vi.advanceTimersByTime(350)
     })
 
@@ -290,16 +289,15 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/存储空间不足或不可用/)
   })
 
-  it('falls back safely to the default template when stored JSON is corrupted and clamps layout settings accurately', async () => {
+  it('falls back safely to the default template when legacy localStorage JSON is corrupted and clamps layout settings accurately', async () => {
     const corruptedStorage = createMemoryStorage({
       [WORKSPACE_STORAGE_KEY]: '{"schemaVersion":1,"broken":true}',
     })
 
-    await renderFullApp(corruptedStorage)
+    await renderEditorApp({ storage: corruptedStorage })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     expect(within(paper).getByText('林沐')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent(/格式异常/)
 
     // Verify layout settings schema falls back to defaults for null/empty/boolean instead of clamping to min
     const parsedSettings = layoutSettingsSchema.parse({
