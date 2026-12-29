@@ -32,7 +32,7 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const eduSection = paper.querySelector<HTMLElement>('section[data-section="education"]')!
 
-    expect(getSelectTrigger('选择教育经历')).toHaveTextContent(/示例大学/)
+    expect(getSelectTrigger('选择教育经历')).toHaveTextContent(/江城大学/)
 
     // Add education inserts BEFORE currently selected entry and focuses school name
     await user.click(screen.getByRole('button', { name: /增加教育经历/ }))
@@ -43,7 +43,7 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
       '[data-field="school-name"]',
     )!
     expect(document.activeElement).toBe(newSchoolField)
-    expect(entriesAfterAdd[1]!.textContent).toContain('示例大学')
+    expect(entriesAfterAdd[1]!.textContent).toContain('江城大学')
     expect(getSelectTrigger('选择教育经历')).toHaveTextContent(/新学校名称/)
 
     // Clicking the second entry on paper syncs the HeroUI Select
@@ -51,14 +51,14 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
       '[data-field="school-name"]',
     )!
     await user.click(originalSchool)
-    expect(getSelectTrigger('选择教育经历')).toHaveTextContent(/示例大学/)
+    expect(getSelectTrigger('选择教育经历')).toHaveTextContent(/江城大学/)
 
     // Selecting the first option via HeroUI Select switches selection back to 新学校名称
     await chooseHeroSelectOption(user, '选择教育经历', /新学校名称/)
     expect(getSelectTrigger('选择教育经历')).toHaveTextContent(/新学校名称/)
 
-    // Switch back to 示例大学 and clear its school badge -> marked empty
-    await chooseHeroSelectOption(user, '选择教育经历', /示例大学/)
+    // Switch back to 江城大学 and clear its school badge -> marked empty
+    await chooseHeroSelectOption(user, '选择教育经历', /江城大学/)
     const badgeEl = entriesAfterAdd[1]!.querySelector<HTMLElement>('[data-field="school-badge"]')!
     badgeEl.textContent = ''
     fireEvent.input(badgeEl)
@@ -67,7 +67,7 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
 
     // Delete both education entries -> section auto-hides with empty-section class
     const deleteEduBtn = screen.getByRole('button', { name: '删除教育经历' })
-    await user.click(deleteEduBtn) // deletes index 1 (示例大学)
+    await user.click(deleteEduBtn) // deletes index 1 (江城大学)
     expect(eduSection.querySelectorAll('.education-entry').length).toBe(1)
 
     await user.click(deleteEduBtn) // deletes remaining entry
@@ -85,7 +85,7 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
     await user.click(restoreEduBtn)
     const restoredEntries = eduSection.querySelectorAll('.education-entry')
     expect(restoredEntries.length).toBe(2)
-    expect(restoredEntries[1]!.textContent).toContain('示例大学')
+    expect(restoredEntries[1]!.textContent).toContain('江城大学')
     expect(restoreEduBtn).toBeDisabled()
 
     // Persist and verify reload keeps both education entries
@@ -110,13 +110,13 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
     const personalSection = paper.querySelector<HTMLElement>('section[data-section="personal"]')!
 
     // Click second internship on paper -> syncs HeroUI Select
-    const alibabaCompany = within(internshipsSection).getByText('阿里巴巴')
-    await user.click(alibabaCompany)
-    expect(getSelectTrigger('选择实习经历')).toHaveTextContent(/阿里巴巴/)
+    const huaweiCompany = within(internshipsSection).getByText('华为')
+    await user.click(huaweiCompany)
+    expect(getSelectTrigger('选择实习经历')).toHaveTextContent(/华为/)
 
-    // Switch back to 腾讯 via HeroUI Select
-    await chooseHeroSelectOption(user, '选择实习经历', /腾讯/)
-    expect(getSelectTrigger('选择实习经历')).toHaveTextContent(/腾讯/)
+    // Switch back to 美团 via HeroUI Select
+    await chooseHeroSelectOption(user, '选择实习经历', /美团/)
+    expect(getSelectTrigger('选择实习经历')).toHaveTextContent(/美团/)
 
     // Add a new internship -> appends company bar + subproject with independent date, focuses company name
     await user.click(screen.getByRole('button', { name: /增加实习经历/ }))
@@ -163,8 +163,8 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
       personalItems[1]!.querySelector<HTMLElement>('[data-field="personal-title"]'),
     )
 
-    await user.click(within(personalSection).getByText(/抖音「校园效率笔记」/))
-    expect(getSelectTrigger('选择项目经历')).toHaveTextContent(/抖音/)
+    await user.click(within(personalSection).getByText(/LiteRaftKV/))
+    expect(getSelectTrigger('选择项目经历')).toHaveTextContent(/LiteRaftKV/)
 
     // Switch back to 新项目名称 and delete its sole subproject block -> deletes entire personal project entry
     await chooseHeroSelectOption(user, '选择项目经历', /新项目名称/)
@@ -207,7 +207,7 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const skillsSection = paper.querySelector<HTMLElement>('section[data-section="skills"]')!
     const firstProject = paper.querySelector<HTMLElement>(
-      '.project[data-project="tencent-new-user"]',
+      '.project[data-project="meituan-log-engine"]',
     )!
 
     const deleteBulletBtn = screen.getByRole('button', { name: '删除当前要点' })
@@ -222,7 +222,7 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
     expect(projectBullets[1]).toHaveClass('selected')
     expect(firstProject).toHaveClass('selected')
     expect(deleteBulletBtn).toBeEnabled()
-    expect(screen.getByText(/已选第 2 条.*方案推进/)).toBeInTheDocument()
+    expect(screen.getByText(/已选第 2 条.*分布式查询优化/)).toBeInTheDocument()
 
     // 2. Add bullet appends at end of project and focuses it
     await user.click(addBulletBtn)
@@ -230,19 +230,19 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
     expect(afterAddProjectBullets.length).toBe(4)
     expect(document.activeElement).toBe(afterAddProjectBullets[3])
 
-    // 3. Delete second bullet, switch to Alibaba, then restore -> restores at index 1 and re-syncs dropdown to 腾讯
+    // 3. Delete second bullet, switch to Huawei, then restore -> restores at index 1 and re-syncs dropdown to 美团
     await user.click(afterAddProjectBullets[1]!)
     await user.click(deleteBulletBtn)
     expect(firstProject.querySelectorAll('ul > li').length).toBe(3)
 
-    await user.click(within(paper).getByText('阿里巴巴'))
-    expect(getSelectTrigger('选择实习经历')).toHaveTextContent(/阿里巴巴/)
+    await user.click(within(paper).getByText('华为'))
+    expect(getSelectTrigger('选择实习经历')).toHaveTextContent(/华为/)
 
     await user.click(restoreBulletBtn)
     const afterRestoreBullets = firstProject.querySelectorAll<HTMLElement>('ul > li')
     expect(afterRestoreBullets.length).toBe(4)
     expect(afterRestoreBullets[1]!.textContent).toBe(secondBulletText)
-    expect(getSelectTrigger('选择实习经历')).toHaveTextContent(/腾讯/)
+    expect(getSelectTrigger('选择实习经历')).toHaveTextContent(/美团/)
 
     // 4. Skills section bullets: click, add, delete, and restore to original index
     const skillBullets = skillsSection.querySelectorAll<HTMLElement>('ul > li')
@@ -254,16 +254,16 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
 
     await user.click(addBulletBtn)
     const afterAddSkills = skillsSection.querySelectorAll<HTMLElement>('ul > li')
-    expect(afterAddSkills.length).toBe(3)
-    expect(document.activeElement).toBe(afterAddSkills[2])
+    expect(afterAddSkills.length).toBe(5)
+    expect(document.activeElement).toBe(afterAddSkills[4])
 
     await user.click(afterAddSkills[0]!)
     await user.click(deleteBulletBtn)
-    expect(skillsSection.querySelectorAll('ul > li').length).toBe(2)
+    expect(skillsSection.querySelectorAll('ul > li').length).toBe(4)
 
     await user.click(restoreBulletBtn)
     const restoredSkills = skillsSection.querySelectorAll<HTMLElement>('ul > li')
-    expect(restoredSkills.length).toBe(3)
+    expect(restoredSkills.length).toBe(5)
     expect(restoredSkills[0]!.textContent).toBe(firstSkillText)
 
     // 5. Undo protection: delete a bullet from a subproject, then delete that subproject -> restoreBullet disabled with hint
@@ -274,14 +274,14 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
     expect(restoreBulletBtn).toBeEnabled()
 
     await user.click(screen.getByRole('button', { name: '删除当前子项目' }))
-    expect(paper.querySelector('.project[data-project="tencent-new-user"]')).toBeNull()
+    expect(paper.querySelector('.project[data-project="meituan-log-engine"]')).toBeNull()
     expect(restoreBulletBtn).toBeDisabled()
     expect(screen.getByText(/请先恢复.*再恢复要点/)).toBeInTheDocument()
 
     // Restore the deleted subproject -> restoreBullet re-enables and restores the bullet in place
     await user.click(screen.getByRole('button', { name: '撤销最近一次删除' }))
     const restoredProject = paper.querySelector<HTMLElement>(
-      '.project[data-project="tencent-new-user"]',
+      '.project[data-project="meituan-log-engine"]',
     )!
     expect(restoredProject).not.toBeNull()
     expect(restoreBulletBtn).toBeEnabled()
@@ -297,9 +297,9 @@ describe('ResumeWorkspaceApp - Slice 03 Section Entry and Bullet CRUD + Undo', (
 
     await renderEditorApp({ repository })
     const reloadedPaper = screen.getByRole('article', { name: '可编辑简历' })
-    expect(reloadedPaper.querySelectorAll('section[data-section="skills"] ul > li').length).toBe(3)
+    expect(reloadedPaper.querySelectorAll('section[data-section="skills"] ul > li').length).toBe(5)
     expect(
-      reloadedPaper.querySelectorAll('.project[data-project="tencent-new-user"] ul > li').length,
+      reloadedPaper.querySelectorAll('.project[data-project="meituan-log-engine"] ul > li').length,
     ).toBe(4)
   })
 

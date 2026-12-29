@@ -65,7 +65,7 @@ describe.each([
     const initialList = await repo.list()
     expect(initialList).toHaveLength(1)
     expect(initialList[0]!.title).toBe(DEFAULT_SAMPLE_RESUME_TITLE)
-    expect(initialList[0]!.document.header.name).toEqual([{ type: 'text', text: '林沐' }])
+    expect(initialList[0]!.document.header.name).toEqual([{ type: 'text', text: '陈屿' }])
 
     // Deleting the last resume leaves 0 records
     const removed = await repo.remove(initialList[0]!.id)

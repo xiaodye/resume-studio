@@ -11,14 +11,6 @@ function text(value: string): RichTextValue {
   return value ? [{ type: 'text', text: value }] : []
 }
 
-function boldLead(lead: string, rest: string): RichTextValue {
-  const nodes: RichTextValue = [{ type: 'text', text: lead, bold: true }]
-  if (rest) {
-    nodes.push({ type: 'text', text: rest })
-  }
-  return nodes
-}
-
 export function createDefaultLayoutSettings(): LayoutSettings {
   return layoutSettingsSchema.parse({
     fontSize: 9.2,
@@ -35,16 +27,35 @@ export function createDefaultLayoutSettings(): LayoutSettings {
 export function createDefaultResumeDocument(): ResumeDocument {
   return {
     header: {
-      name: text('林沐'),
-      target: text('求职意向：产品运营 / 用户增长 / 策略运营'),
+      name: text('陈屿'),
+      target: text('求职意向：后端研发 / 分布式存储 / 云原生架构'),
       contacts: [
         {
           id: 'contact-1',
-          content: text('杭州 ｜ 138****2608 ｜ lin.mu@example.com'),
+          content: [
+            { type: 'text', text: '联系方式', bold: true },
+            { type: 'text', text: '：上海 ｜ 139****6842 ｜ chen.yu@example.com' },
+          ],
         },
         {
           id: 'contact-2',
-          content: text('2027 届本科生 ｜ 可实习 4 个月，每周到岗 5 天'),
+          content: [
+            { type: 'text', text: 'GitHub', bold: true },
+            { type: 'text', text: '：' },
+            {
+              type: 'link',
+              href: 'https://github.com/chenyu-dev',
+              children: [{ type: 'text', text: 'https://github.com/chenyu-dev' }],
+            },
+            { type: 'text', text: ' ｜ ' },
+            { type: 'text', text: '技术博客', bold: true },
+            { type: 'text', text: '：' },
+            {
+              type: 'link',
+              href: 'https://chenyu.dev',
+              children: [{ type: 'text', text: 'https://chenyu.dev' }],
+            },
+          ],
         },
       ],
       photoDataUrl: null,
@@ -55,203 +66,237 @@ export function createDefaultResumeDocument(): ResumeDocument {
         items: [
           {
             id: 'edu-1',
-            school: text('示例大学'),
-            badge: text('211 / 双一流'),
-            major: text('市场营销 ｜ 本科'),
-            date: text('2023.09 — 2027.06'),
+            school: text('江城大学'),
+            badge: text('985 / 双一流'),
+            major: text('计算机科学与技术 ｜ 硕士'),
+            date: text('2020.09 — 2023.06'),
             detail: text(
-              'GPA：3.7 / 4.0，专业前 15%；主修统计学、市场营销、消费者行为学、管理学。',
+              'GPA：3.8 / 4.0（专业前 10%）；主修分布式系统、操作系统内核、数据库实现；ICPC 区域赛银牌、研究生国家奖学金。',
             ),
           },
         ],
       },
       skills: {
-        title: text('技能与工具'),
+        title: text('专业技能'),
         items: [
           {
             id: 'skill-1',
-            content: boldLead(
-              '运营与数据：',
-              '用户反馈分析、活动执行、商家跟进、基础指标复盘；Excel 透视表、SUMIFS、XLOOKUP、基础图表。',
-            ),
+            content: [
+              { type: 'text', text: '语言与基础：', bold: true },
+              { type: 'text', text: '熟悉 ' },
+              { type: 'text', text: 'Go / Rust / C++', bold: true },
+              {
+                type: 'text',
+                text: '，深入理解并发调度、内存模型、Linux 网络编程（epoll / io_uring）与性能火焰图调优。',
+              },
+            ],
           },
           {
             id: 'skill-2',
-            content: boldLead(
-              '内容与协作：',
-              '飞书文档与多维表格、PowerPoint、剪映；英语 CET-6，可阅读英文业务资料并整理基础文案。',
-            ),
+            content: [
+              { type: 'text', text: '存储与中间件：', bold: true },
+              { type: 'text', text: '熟悉 ' },
+              { type: 'text', text: 'MySQL / PostgreSQL / TiKV / Redis / Kafka', bold: true },
+              {
+                type: 'text',
+                text: ' 底层原理，具备 LSM-Tree 与 Raft 工程实践经验。',
+              },
+            ],
+          },
+          {
+            id: 'skill-3',
+            content: [
+              { type: 'text', text: '云原生与可观测性：', bold: true },
+              { type: 'text', text: '熟悉 ' },
+              { type: 'text', text: 'Kubernetes / Docker / Envoy / eBPF', bold: true },
+              {
+                type: 'text',
+                text: '，具备集群调度、微服务治理与 OpenTelemetry 落地经验。',
+              },
+            ],
+          },
+          {
+            id: 'skill-4',
+            content: [
+              { type: 'text', text: '工程与架构能力：', bold: true },
+              {
+                type: 'text',
+                text: '扎实的数据结构与分布式系统基础，擅长高并发容量规划、混沌工程压测与线上根因定位。',
+              },
+            ],
           },
         ],
       },
       internships: {
-        title: text('实习经历'),
+        title: text('工作经历'),
         items: [
           {
-            id: 'intern-tencent',
-            company: text('腾讯'),
-            role: text('内容社区 · 用户运营实习生'),
-            date: text('2026.03 — 2026.08'),
-            logo: { type: 'builtin', key: 'tencent', name: '腾讯' },
+            id: 'work-meituan',
+            company: text('美团'),
+            role: text('基础研发平台 · 高级后端研发工程师'),
+            date: text('2024.03 — 2026.10'),
+            logo: { type: 'builtin', key: 'meituan', name: '美团' },
             projects: [
               {
-                id: 'tencent-new-user',
-                title: text('新用户内容发现与收藏引导优化'),
-                scope: text('反馈分析 / 引导文案 / 效果跟进'),
-                date: text('2026.03 — 2026.06'),
-                background: boldLead(
-                  '项目背景：',
-                  '内容社区新用户进入后存在选题难找、收藏入口不清等问题；作为用户运营实习生，协助负责人梳理首周阅读路径，推进内容推荐与收藏引导优化。',
-                ),
+                id: 'meituan-log-engine',
+                title: text('高吞吐实时日志与指标检索引擎'),
+                scope: text('存储与查询架构'),
+                date: text('2025.02 — 2026.10'),
+                background: [
+                  { type: 'text', text: '项目背景：', bold: true },
+                  { type: 'text', text: '承载全站微服务日志与时序指标写入，日均写入量超 ' },
+                  { type: 'text', text: '120 TB', bold: true },
+                  {
+                    type: 'text',
+                    text: '；负责自研列式存储引擎与分布式查询链路重构，解决大促峰值写入抖动与长尾聚合超时问题。',
+                  },
+                ],
                 bullets: [
                   {
-                    id: 'tencent-new-user-b1',
+                    id: 'meituan-log-engine-b1',
                     content: [
-                      { type: 'text', text: '问题定位：', bold: true },
+                      { type: 'text', text: '存储引擎重构：', bold: true },
+                      { type: 'text', text: '基于 ' },
+                      { type: 'text', text: 'Go + mmap', bold: true },
                       {
                         type: 'text',
-                        text: '按团队口径整理曝光、点击和收藏数据，结合评论、问卷及访谈记录，区分内容不匹配、入口难找和规则不清等问题；输出',
+                        text: ' 重写索引段合并策略，引入自适应布隆过滤器与 Zstd 列压缩，单节点写入吞吐提升 ',
                       },
-                      { type: 'text', text: '用户路径图与问题清单', bold: true },
-                      { type: 'text', text: '，标注发生场景和处理优先级。' },
+                      { type: 'text', text: '2.4 倍', bold: true },
+                      { type: 'text', text: '，冷热分层后存储成本降低 ' },
+                      { type: 'text', text: '38%', bold: true },
+                      { type: 'text', text: '。' },
                     ],
                   },
                   {
-                    id: 'tencent-new-user-b2',
-                    content: boldLead(
-                      '方案推进：',
-                      '针对高频卡点，整理主题卡片示例、推荐理由及收藏提示文案，写清展示位置、适用人群和预期动作；与运营、产品、设计同事确认修改范围，跟进上线检查并回收异常反馈。',
-                    ),
-                  },
-                  {
-                    id: 'tencent-new-user-b3',
+                    id: 'meituan-log-engine-b2',
                     content: [
-                      { type: 'text', text: '跟踪复盘：', bold: true },
+                      { type: 'text', text: '分布式查询优化：', bold: true },
                       {
                         type: 'text',
-                        text: '对比上线前后同渠道的新用户批次，以“进入专区后首周至少收藏一次”的用户占比统计，观察到',
+                        text: '设计下推过滤与流式聚合算子，结合基于代价的动态分片路由，P99 复杂聚合查询延迟由 ',
                       },
-                      { type: 'text', text: '收藏率由 18.4% 至 22.1%', bold: true },
-                      { type: 'text', text: '；在复盘中同步注明内容供给差异，作为后续迭代参考。' },
+                      { type: 'text', text: '3.2s 降至 420ms', bold: true },
+                      { type: 'text', text: '，高峰期集群零 OOM。' },
+                    ],
+                  },
+                  {
+                    id: 'meituan-log-engine-b3',
+                    content: [
+                      { type: 'text', text: '稳定性治理：', bold: true },
+                      {
+                        type: 'text',
+                        text: '建设多租户限流隔离与慢查询熔断机制，补齐端到端混沌演练体系，核心集群年度可用性达 ',
+                      },
+                      { type: 'text', text: '99.995%', bold: true },
+                      { type: 'text', text: '。' },
                     ],
                   },
                 ],
               },
               {
-                id: 'tencent-feedback',
-                title: text('用户反馈台账与问题闭环'),
-                scope: text('分类整理 / 跨团队跟进'),
-                date: text('2026.06 — 2026.08'),
-                background: boldLead(
-                  '项目背景：',
-                  '用户意见分散在评论、问卷和客服记录中，重复问题难追踪；负责维护统一台账，帮助团队明确问题状态与跟进对象。',
-                ),
+                id: 'meituan-config-center',
+                title: text('多机房配置中心与灰度发布平台'),
+                scope: text('核心开发'),
+                date: text('2024.03 — 2025.01'),
+                background: [
+                  { type: 'text', text: '项目背景：', bold: true },
+                  { type: 'text', text: '支撑 ' },
+                  { type: 'text', text: '4000+', bold: true },
+                  {
+                    type: 'text',
+                    text: ' 在线服务的动态配置推送与按比例灰度放量，解决跨机房弱网同步延迟与误变更难快速止损的痛点。',
+                  },
+                ],
                 bullets: [
                   {
-                    id: 'tencent-feedback-b1',
+                    id: 'meituan-config-center-b1',
                     content: [
-                      { type: 'text', text: '台账搭建：', bold: true },
+                      { type: 'text', text: '增量长连接推送：', bold: true },
+                      { type: 'text', text: '基于 ' },
+                      { type: 'text', text: 'gRPC Stream', bold: true },
                       {
                         type: 'text',
-                        text: '将脱敏反馈按内容质量、规则理解、功能体验分类，合并重复记录；补充问题描述、复现截图、负责人和处理状态，形成',
+                        text: ' 与版本号差量同步替代轮询拉取，全量配置下发耗时由 ',
                       },
-                      { type: 'text', text: '周度待办清单与常见问题答复库', bold: true },
+                      { type: 'text', text: '15s 缩短至 800ms', bold: true },
+                      { type: 'text', text: '，服务端 CPU 负载下降 ' },
+                      { type: 'text', text: '52%', bold: true },
                       { type: 'text', text: '。' },
                     ],
                   },
                   {
-                    id: 'tencent-feedback-b2',
-                    content: boldLead(
-                      '闭环跟进：',
-                      '依据负责人确认的优先级对接相关同事，补齐用户诉求和场景信息；对延期事项记录原因，更新答复口径，上线后核对问题是否解决，将共性问题与建议汇入周报。',
-                    ),
+                    id: 'meituan-config-center-b2',
+                    content: [
+                      { type: 'text', text: '变更安全防线：', bold: true },
+                      {
+                        type: 'text',
+                        text: '落地配置 Schema 校验、多级审批与一键秒级回滚，配合异常指标自动止损，线上配置类故障同比减少 ',
+                      },
+                      { type: 'text', text: '70%', bold: true },
+                      { type: 'text', text: '。' },
+                    ],
                   },
                 ],
               },
             ],
           },
           {
-            id: 'intern-alibaba',
-            company: text('阿里巴巴'),
-            role: text('国际站 · 商家运营实习生'),
-            date: text('2025.08 — 2025.12'),
-            logo: { type: 'builtin', key: 'alibabadotcom', name: '阿里巴巴 Alibaba.com' },
+            id: 'work-huawei',
+            company: text('华为'),
+            role: text('云原生计算部 · 后端开发工程师'),
+            date: text('2023.07 — 2024.02'),
+            logo: { type: 'builtin', key: 'huawei', name: '华为' },
             projects: [
               {
-                id: 'alibaba-onboarding',
-                title: text('新商家入驻与首月经营跟进'),
-                scope: text('商家分层 / 任务提醒 / 答疑整理'),
-                date: text('2025.08 — 2025.10'),
-                background: boldLead(
-                  '项目背景：',
-                  '跨境 B2B 平台的新服饰商家容易卡在商品信息完善和活动准备环节；配合行业运营梳理上手流程，负责经营数据整理、商家答疑和任务跟进。',
-                ),
-                bullets: [
+                id: 'huawei-k8s-scheduler',
+                title: text('大规模 Kubernetes 弹性调度器优化'),
+                scope: text('后端开发'),
+                date: text('2023.07 — 2024.02'),
+                background: [
+                  { type: 'text', text: '项目背景：', bold: true },
                   {
-                    id: 'alibaba-onboarding-b1',
-                    content: [
-                      { type: 'text', text: '分层诊断：', bold: true },
-                      { type: 'text', text: '根据团队提供的经营数据，整理' },
-                      { type: 'text', text: '80 家新商家', bold: true },
-                      {
-                        type: 'text',
-                        text: '的上架状态、信息完整度和咨询记录，区分资料缺失、规则理解不足与商品说明不完整等原因，建立分层跟进台账。',
-                      },
-                    ],
-                  },
-                  {
-                    id: 'alibaba-onboarding-b2',
-                    content: [
-                      { type: 'text', text: '执行落地：', bold: true },
-                      { type: 'text', text: '将高频问题沉淀为' },
-                      { type: 'text', text: '商品上架检查表与报名 FAQ', bold: true },
-                      {
-                        type: 'text',
-                        text: '，覆盖图片、规格、起订量及交期等信息；按节点提醒商家补充材料，将复杂问题整理后转交相关同事，并回填处理结果。',
-                      },
-                    ],
-                  },
-                  {
-                    id: 'alibaba-onboarding-b3',
-                    content: [
-                      { type: 'text', text: '结果沉淀：', bold: true },
-                      { type: 'text', text: '跟进同一批商家四周，观察到商品信息完整率由' },
-                      { type: 'text', text: '76% 至 89%', bold: true },
-                      {
-                        type: 'text',
-                        text: '；将未完成事项回收至下周待办，按问题类型更新答疑材料，便于后续批次复用。',
-                      },
-                    ],
+                    type: 'text',
+                    text: '面向公有云容器集群的在线 / 离线混部场景，优化万级节点规模下的 Pod 调度吞吐与集群资源装箱率。',
                   },
                 ],
-              },
-              {
-                id: 'alibaba-campaign',
-                title: text('采购季活动报名与素材协同'),
-                scope: text('活动执行 / 材料核对 / 数据复盘'),
-                date: text('2025.10 — 2025.12'),
-                background: boldLead(
-                  '项目背景：',
-                  '采购季活动需要商家按时完成报名、商品自检和素材提报；负责进度台账与材料核对，协助行业运营减少活动前的重复沟通。',
-                ),
                 bullets: [
                   {
-                    id: 'alibaba-campaign-b1',
-                    content: boldLead(
-                      '活动推进：',
-                      '依据规则整理时间表与提报清单，按待报名、审核中、待补充和已确认跟进；核对主图尺寸、活动表达与商品链接，将异常项回传商家，跟进修订和确认，保留沟通记录。',
-                    ),
-                  },
-                  {
-                    id: 'alibaba-campaign-b2',
+                    id: 'huawei-k8s-scheduler-b1',
                     content: [
-                      { type: 'text', text: '复盘输出：', bold: true },
+                      { type: 'text', text: '调度管线提速：', bold: true },
                       {
                         type: 'text',
-                        text: '汇总曝光、点击和询盘表现，与前一周期对照并记录商品、资源位等变化；区分流量不足与详情页承接问题，输出',
+                        text: '重构调度器 Filter / Score 阶段并发模型并引入节点拓扑缓存，单集群调度吞吐由 ',
                       },
-                      { type: 'text', text: '活动复盘表与下轮商家沟通建议', bold: true },
-                      { type: 'text', text: '，供负责人判断推进方向。' },
+                      { type: 'text', text: '120 Pod/s 提升至 460 Pod/s', bold: true },
+                      { type: 'text', text: '。' },
+                    ],
+                  },
+                  {
+                    id: 'huawei-k8s-scheduler-b2',
+                    content: [
+                      { type: 'text', text: '混部资源隔离：', bold: true },
+                      { type: 'text', text: '结合 ' },
+                      { type: 'text', text: 'eBPF', bold: true },
+                      {
+                        type: 'text',
+                        text: ' 采集内核态 CPU 争抢与内存压力指标，动态压制低优先级离线作业，集群整体 CPU 利用率提升 ',
+                      },
+                      { type: 'text', text: '18%', bold: true },
+                      { type: 'text', text: '。' },
+                    ],
+                  },
+                  {
+                    id: 'huawei-k8s-scheduler-b3',
+                    content: [
+                      { type: 'text', text: '仿真压测平台：', bold: true },
+                      {
+                        type: 'text',
+                        text: '搭建万节点虚拟集群回放工具，将调度策略回归验证周期由 ',
+                      },
+                      { type: 'text', text: '2 天缩短至 30 分钟', bold: true },
+                      { type: 'text', text: '，提前拦截 12 类死锁与饥饿缺陷。' },
                     ],
                   },
                 ],
@@ -261,43 +306,86 @@ export function createDefaultResumeDocument(): ResumeDocument {
         ],
       },
       personal: {
-        title: text('项目经历'),
+        title: text('个人作品'),
         items: [
           {
-            id: 'personal-douyin',
-            title: text('抖音「校园效率笔记」'),
-            role: text('独立内容运营'),
-            date: text('2025.03 — 2025.07'),
-            logo: { type: 'builtin', key: 'douyin', name: '抖音' },
+            id: 'personal-literaftkv',
+            title: text('LiteRaftKV — 嵌入式分布式键值存储'),
+            role: [
+              { type: 'text', text: 'GitHub：', bold: true },
+              {
+                type: 'link',
+                href: 'https://github.com/chenyu-dev/literaft-kv',
+                children: [
+                  {
+                    type: 'text',
+                    text: 'https://github.com/chenyu-dev/literaft-kv',
+                    bold: true,
+                  },
+                ],
+              },
+            ],
+            date: text('2025.08 — 2026.06'),
+            logo: { type: 'builtin', key: 'github', name: 'GitHub' },
             projects: [
               {
-                id: 'douyin-content',
-                title: text('校园效率内容账号从 0 到 1'),
-                scope: text('选题 / 制作 / 复盘'),
-                date: text('2025.03 — 2025.07'),
-                background: boldLead(
-                  '项目背景：',
-                  '面向大学生分享信息整理与学习方法，独立完成账号定位、选题、制作、发布和复盘，验证不同内容表达的反馈。',
-                ),
+                id: 'literaftkv-core',
+                title: text('项目详情'),
+                scope: text('独立作者 / 开源维护'),
+                date: text('2025.08 — 2026.06'),
+                background: [
+                  { type: 'text', text: '项目背景：', bold: true },
+                  {
+                    type: 'text',
+                    text: '面向边缘节点与分布式系统实践的嵌入式 KV 存储，单二进制零依赖，支持强一致读写、成员变更与快照压缩。',
+                  },
+                  { type: 'break' },
+                  { type: 'text', text: '技术栈：', bold: true },
+                  {
+                    type: 'text',
+                    text: 'Rust / Tokio / Raft / LSM-Tree / gRPC / OpenTelemetry',
+                    bold: true,
+                  },
+                ],
                 bullets: [
                   {
-                    id: 'douyin-content-b1',
+                    id: 'literaftkv-core-b1',
                     content: [
-                      { type: 'text', text: '内容搭建：', bold: true },
-                      { type: 'text', text: '围绕资料整理、任务管理建立选题库，按固定脚本发布' },
-                      { type: 'text', text: '24 条视频', bold: true },
-                      { type: 'text', text: '；将评论中的高频提问转为后续选题。' },
+                      { type: 'text', text: '共识与容错：', bold: true },
+                      { type: 'text', text: '实现 ' },
+                      { type: 'text', text: 'Raft', bold: true },
+                      {
+                        type: 'text',
+                        text: ' 领导人选举、日志复制、Pre-Vote 防分区抖动与联合共识变更，通过故障注入模糊测试验证线性一致性。',
+                      },
                     ],
                   },
                   {
-                    id: 'douyin-content-b2',
+                    id: 'literaftkv-core-b2',
                     content: [
-                      { type: 'text', text: '迭代方法：', bold: true },
+                      { type: 'text', text: '存储与性能：', bold: true },
                       {
                         type: 'text',
-                        text: '按周记录播放、完播、收藏与新增关注，对照同主题视频的开头和封面表现，沉淀',
+                        text: '实现基于 WAL + MemTable + 分层 SSTable 的 ',
                       },
-                      { type: 'text', text: '选题表、脚本模板和复盘记录', bold: true },
+                      { type: 'text', text: 'LSM-Tree', bold: true },
+                      {
+                        type: 'text',
+                        text: ' 引擎，支持批量 Group Commit 与异步 Compaction，单机 NVMe 写入吞吐达 ',
+                      },
+                      { type: 'text', text: '18 万 ops/s', bold: true },
+                      { type: 'text', text: '。' },
+                    ],
+                  },
+                  {
+                    id: 'literaftkv-core-b3',
+                    content: [
+                      { type: 'text', text: '可观测与工具链：', bold: true },
+                      {
+                        type: 'text',
+                        text: '内置 Prometheus 指标、状态机可视化 CLI 与网络分区测试套件，项目开源已获 ',
+                      },
+                      { type: 'text', text: '1.2k+ Stars', bold: true },
                       { type: 'text', text: '。' },
                     ],
                   },

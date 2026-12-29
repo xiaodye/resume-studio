@@ -209,7 +209,7 @@ describe('Multi-Resume Management - Slice 05 Single-Resume JSON Import/Export an
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
-    expect(within(paper).getByLabelText('姓名').textContent).toBe('林沐')
+    expect(within(paper).getByLabelText('姓名').textContent).toBe('陈屿')
     const afterResetA = await repository.get('iso-a')
     expect(afterResetA?.title).toBe('字节前端 · 核心版')
     expect(afterResetA?.settings.fontSize).toBe(11.4)

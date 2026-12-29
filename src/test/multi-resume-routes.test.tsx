@@ -26,7 +26,7 @@ describe('Multi-Resume Management - Slice 01 Repository, Migration, and Dual Rou
     await user.click(item)
     const paper = await screen.findByRole('article', { name: '可编辑简历' })
     expect(router.state.location.pathname).toMatch(/^\/editor\/.+/)
-    expect(within(paper).getByText('林沐')).toBeInTheDocument()
+    expect(within(paper).getByText('陈屿')).toBeInTheDocument()
 
     // Return to dashboard via topbar button
     await user.click(screen.getByRole('button', { name: '返回管理页' }))

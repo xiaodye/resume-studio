@@ -200,7 +200,7 @@ describe('ResumeWorkspaceApp - Slice 05 Layout Controls, Zoom, Pagination, and P
 
     // Pending debounce has not written to repository yet
     const beforePrint = await repository.get(resumeId)
-    expect(beforePrint?.document.header.name).toEqual([{ type: 'text', text: '林沐' }])
+    expect(beforePrint?.document.header.name).toEqual([{ type: 'text', text: '陈屿' }])
 
     // Topbar export PDF button blurs active field, flushes immediately, and calls print
     await user.click(screen.getByRole('button', { name: /导出 PDF \/ 打印/ }))

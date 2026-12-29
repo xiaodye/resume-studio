@@ -33,8 +33,8 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     expect(paper).toBeInTheDocument()
 
     // Header info
-    expect(within(paper).getByText('林沐')).toBeInTheDocument()
-    expect(within(paper).getByText(/产品运营 \/ 用户增长 \/ 策略运营/)).toBeInTheDocument()
+    expect(within(paper).getByText('陈屿')).toBeInTheDocument()
+    expect(within(paper).getByText(/后端研发 \/ 分布式存储 \/ 云原生架构/)).toBeInTheDocument()
 
     // Fixed section order: 个人信息 -> 教育背景 -> 技能栏 -> 工作/实习经历 -> 项目经历
     const sections = Array.from(paper.querySelectorAll(':scope > section[data-section]'))
@@ -204,7 +204,7 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     // Before 350ms: saving indicator shown, nothing written to repository yet
     expect(screen.getByRole('status')).toHaveTextContent('保存中')
     const beforeFlush = await repository.get(resumeId)
-    expect(beforeFlush?.document.header.name).toEqual([{ type: 'text', text: '林沐' }])
+    expect(beforeFlush?.document.header.name).toEqual([{ type: 'text', text: '陈屿' }])
 
     // Advance 350ms: persisted to repository and validated by Zod schema
     await act(async () => {
@@ -254,7 +254,7 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
 
     setEditableText(nameEl, '离页兜底测试')
     const beforeHide = await repository.get(resumeId)
-    expect(beforeHide?.document.header.name).toEqual([{ type: 'text', text: '林沐' }])
+    expect(beforeHide?.document.header.name).toEqual([{ type: 'text', text: '陈屿' }])
 
     await act(async () => {
       window.dispatchEvent(new Event('pagehide'))
@@ -297,7 +297,7 @@ describe('ResumeWorkspaceApp - Slice 01 Editable A4 MVP', () => {
     await renderEditorApp({ storage: corruptedStorage })
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
-    expect(within(paper).getByText('林沐')).toBeInTheDocument()
+    expect(within(paper).getByText('陈屿')).toBeInTheDocument()
 
     // Verify layout settings schema falls back to defaults for null/empty/boolean instead of clamping to min
     const parsedSettings = layoutSettingsSchema.parse({
