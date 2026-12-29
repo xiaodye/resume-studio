@@ -40,14 +40,14 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
 
-    // 1. Click paper logo slot for Tencent -> opens HeroUI Logo modal with Tencent selected
-    const tencentSlot = within(paper).getByRole('button', { name: /替换.*腾讯.*Logo/ })
-    await user.click(tencentSlot)
+    // 1. Click paper logo slot for Meituan -> opens HeroUI Logo modal with Meituan selected
+    const meituanSlot = within(paper).getByRole('button', { name: /替换.*美团.*Logo/ })
+    await user.click(meituanSlot)
 
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/34/)).toBeInTheDocument()
-    const tencentCard = within(dialog).getByRole('button', { name: '腾讯' })
-    expect(tencentCard).toHaveAttribute('aria-pressed', 'true')
+    const meituanCard = within(dialog).getByRole('button', { name: '美团' })
+    expect(meituanCard).toHaveAttribute('aria-pressed', 'true')
 
     // 2. Search with no match -> displays upload prompt
     const searchInput = within(dialog).getByLabelText(/搜索公司/)
@@ -72,17 +72,17 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
     )
 
     // 4. Open modal via keyboard Space on personal project logo slot
-    const douyinSlot = within(paper).getByRole('button', { name: /替换.*抖音.*Logo/ })
-    douyinSlot.focus()
-    fireEvent.keyDown(douyinSlot, { key: ' ' })
+    const personalLogoSlot = within(paper).getByRole('button', { name: /替换.*LiteRaftKV.*Logo/ })
+    personalLogoSlot.focus()
+    fireEvent.keyDown(personalLogoSlot, { key: ' ' })
     const keyboardDialog = await screen.findByRole('dialog')
-    await user.type(within(keyboardDialog).getByLabelText(/搜索公司/), 'GitHub')
-    await user.click(within(keyboardDialog).getByRole('button', { name: 'GitHub' }))
+    await user.type(within(keyboardDialog).getByLabelText(/搜索公司/), '阿里云')
+    await user.click(within(keyboardDialog).getByRole('button', { name: '阿里云' }))
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull()
     })
     expect(paper.querySelector<HTMLImageElement>('.personal-heading img.company-logo')?.alt).toBe(
-      'GitHub',
+      '阿里云',
     )
 
     // 5. Editing company name dynamically updates the sidebar Logo target dropdown label
@@ -103,7 +103,7 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
     expect(firstCompanyBar.querySelector('.logo-slot')).toBeNull()
     expect(removeLogoBtn).toBeDisabled()
 
-    // 6. Persist and reload -> deleted logo stays no-logo and GitHub logo stays replaced
+    // 6. Persist and reload -> deleted logo stays no-logo and Aliyun logo stays replaced
     act(() => {
       window.dispatchEvent(new Event('pagehide'))
     })
@@ -114,7 +114,7 @@ describe('ResumeWorkspaceApp - Slice 04 Company Logos and Portrait Photo', () =>
     expect(reloadedPaper.querySelector('.internship .company-bar')).toHaveClass('no-logo')
     expect(
       reloadedPaper.querySelector<HTMLImageElement>('.personal-heading img.company-logo')?.alt,
-    ).toBe('GitHub')
+    ).toBe('阿里云')
   })
 
   it('validates custom logo upload MIME/size and resizes to 256px before storing', async () => {

@@ -133,7 +133,7 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     await user.click(within(confirmDialog).getByRole('button', { name: '确认还原' }))
 
     // Content restored to default template (including clearing custom photo & custom logo)
-    expect(within(paper).getByLabelText('姓名').textContent).toBe('林沐')
+    expect(within(paper).getByLabelText('姓名').textContent).toBe('陈屿')
     expect(within(paper).getByText('教育背景')).toBeInTheDocument()
 
     // Layout settings and zoom preserved
@@ -152,7 +152,7 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
 
     // Persisted immediately to repository (without waiting for 5000ms debounce)
     const persisted = await repository.get(resumeId)
-    expect(persisted?.document.header.name).toEqual([{ type: 'text', text: '林沐' }])
+    expect(persisted?.document.header.name).toEqual([{ type: 'text', text: '陈屿' }])
     expect(persisted?.document.header.photoDataUrl).toBeNull()
     expect(persisted?.document.sections.internships.items[0]?.logo?.type).toBe('builtin')
     expect(persisted?.settings.fontSize).toBe(11.2)
@@ -187,7 +187,7 @@ describe('ResumeWorkspaceApp - Slice 06 Reset Template and JSON Backup', () => {
     // Edit name (not yet flushed due to 5000ms debounce)
     setEditableText(nameEl, '张/三: 测试*')
     expect((await repository.get(resumeId))?.document.header.name).toEqual([
-      { type: 'text', text: '林沐' },
+      { type: 'text', text: '陈屿' },
     ])
 
     // Export from 数据 dropdown

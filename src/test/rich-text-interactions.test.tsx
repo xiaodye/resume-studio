@@ -58,7 +58,7 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const detailEl = within(paper).getByLabelText('教育详情')
     const textNode = detailEl.firstChild as Text
-    const targetPhrase = '统计学'
+    const targetPhrase = '分布式系统'
     const startIdx = textNode.data.indexOf(targetPhrase)
     expect(startIdx).toBeGreaterThan(-1)
 
@@ -74,7 +74,7 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     expect(mouseDownEvent.defaultPrevented).toBe(true)
 
     await user.click(boldBtn)
-    expect(detailEl.querySelector('b')?.textContent).toBe('统计学')
+    expect(detailEl.querySelector('b')?.textContent).toBe('分布式系统')
 
     // Toggle bold off via Cmd+B
     const boldTextNode = detailEl.querySelector('b')!.firstChild as Text
@@ -87,7 +87,7 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     const idx2 = restoredTextNode.data.indexOf(targetPhrase)
     selectTextRange(restoredTextNode, idx2, idx2 + targetPhrase.length)
     fireEvent.keyDown(detailEl, { key: 'b', ctrlKey: true })
-    expect(detailEl.querySelector('b')?.textContent).toBe('统计学')
+    expect(detailEl.querySelector('b')?.textContent).toBe('分布式系统')
 
     // Undo text via sidebar button reverts the bold formatting
     const undoBtn = screen.getByRole('button', { name: /撤销文字/ })
@@ -99,7 +99,7 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     const idx3 = afterUndoText.data.indexOf(targetPhrase)
     selectTextRange(afterUndoText, idx3, idx3 + targetPhrase.length)
     fireEvent.keyDown(detailEl, { key: 'b', metaKey: true })
-    expect(detailEl.querySelector('b')?.textContent).toBe('统计学')
+    expect(detailEl.querySelector('b')?.textContent).toBe('分布式系统')
 
     fireEvent.keyDown(detailEl, { key: 'z', metaKey: true })
     expect(detailEl.querySelector('b')).toBeNull()
@@ -109,7 +109,7 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     const idx4 = finalText.data.indexOf(targetPhrase)
     selectTextRange(finalText, idx4, idx4 + targetPhrase.length)
     fireEvent.keyDown(detailEl, { key: 'b', ctrlKey: true })
-    expect(detailEl.querySelector('b')?.textContent).toBe('统计学')
+    expect(detailEl.querySelector('b')?.textContent).toBe('分布式系统')
 
     act(() => {
       window.dispatchEvent(new Event('pagehide'))
@@ -120,7 +120,7 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     const reloadedDetail = within(
       reloaded.getByRole('article', { name: '可编辑简历' }),
     ).getByLabelText('教育详情')
-    expect(reloadedDetail.querySelector('b')?.textContent).toBe('统计学')
+    expect(reloadedDetail.querySelector('b')?.textContent).toBe('分布式系统')
   })
 
   it('creates, validates, edits, removes (via button and clearing URL), and inserts links via HeroUI modal and persists across reload', async () => {
@@ -130,8 +130,8 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
 
     const paper = screen.getByRole('article', { name: '可编辑简历' })
     const contactEl = within(paper).getByLabelText('联系方式')
-    const contactText = contactEl.firstChild as Text
-    const targetWord = 'lin.mu@example.com'
+    const contactText = contactEl.lastChild as Text
+    const targetWord = 'chen.yu@example.com'
     const startIdx = contactText.data.indexOf(targetWord)
     expect(startIdx).toBeGreaterThan(-1)
 
@@ -143,7 +143,7 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     const dialog = await screen.findByRole('dialog')
     const textInput = within(dialog).getByLabelText('显示文字') as HTMLInputElement
     const urlInput = within(dialog).getByLabelText('链接地址') as HTMLInputElement
-    expect(textInput.value).toBe('lin.mu@example.com')
+    expect(textInput.value).toBe('chen.yu@example.com')
     expect(within(dialog).queryByRole('button', { name: '取消链接' })).toBeNull()
 
     // 2. Reject invalid URL with clear error
@@ -156,7 +156,7 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     await user.clear(textInput)
     await user.type(textInput, 'GitHub 主页')
     await user.clear(urlInput)
-    await user.type(urlInput, 'github.com/linmu/resume')
+    await user.type(urlInput, 'github.com/chenyu/resume')
     await user.click(within(dialog).getByRole('button', { name: '确定' }))
 
     await waitFor(() => {
@@ -165,9 +165,9 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
 
     const anchor = contactEl.querySelector('a')!
     expect(anchor).not.toBeNull()
-    expect(anchor.getAttribute('href')).toBe('https://github.com/linmu/resume')
+    expect(anchor.getAttribute('href')).toBe('https://github.com/chenyu/resume')
     expect(anchor.textContent).toBe('GitHub 主页')
-    expect(anchor.getAttribute('title')).toContain('https://github.com/linmu/resume')
+    expect(anchor.getAttribute('title')).toContain('https://github.com/chenyu/resume')
 
     // 4. Normal click edits without navigating; Cmd + click (macOS) and Ctrl + click (Windows) open external URL
     const normalClick = new MouseEvent('click', { bubbles: true, cancelable: true })
@@ -182,7 +182,7 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
       anchor.dispatchEvent(cmdClick)
     })
     expect(cmdClick.defaultPrevented).toBe(true)
-    expect(onOpenExternalUrl).toHaveBeenCalledWith('https://github.com/linmu/resume')
+    expect(onOpenExternalUrl).toHaveBeenCalledWith('https://github.com/chenyu/resume')
 
     const ctrlClick = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true })
     act(() => {
@@ -200,18 +200,18 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
       'GitHub 主页',
     )
     expect((within(editDialog).getByLabelText('链接地址') as HTMLInputElement).value).toBe(
-      'https://github.com/linmu/resume',
+      'https://github.com/chenyu/resume',
     )
     expect(within(editDialog).getByRole('button', { name: '取消链接' })).toBeInTheDocument()
 
     const editUrlInput = within(editDialog).getByLabelText('链接地址')
     await user.clear(editUrlInput)
-    await user.type(editUrlInput, 'lin.mu@example.com')
+    await user.type(editUrlInput, 'chen.yu@example.com')
     await user.click(within(editDialog).getByRole('button', { name: '确定' }))
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull()
     })
-    expect(contactEl.querySelector('a')?.getAttribute('href')).toBe('mailto:lin.mu@example.com')
+    expect(contactEl.querySelector('a')?.getAttribute('href')).toBe('mailto:chen.yu@example.com')
 
     // 6. Persist via pagehide flush and reload -> link stays intact
     act(() => {
@@ -225,7 +225,7 @@ describe('ResumeWorkspaceApp - Slice 02 Inline Rich Text, Paste, and Links', () 
     ).getByLabelText('联系方式')
     const reloadedAnchor = reloadedContact.querySelector('a')!
     expect(reloadedAnchor).not.toBeNull()
-    expect(reloadedAnchor.getAttribute('href')).toBe('mailto:lin.mu@example.com')
+    expect(reloadedAnchor.getAttribute('href')).toBe('mailto:chen.yu@example.com')
     expect(reloadedAnchor.textContent).toBe('GitHub 主页')
 
     // 7. Remove link via「取消链接」button keeps text intact

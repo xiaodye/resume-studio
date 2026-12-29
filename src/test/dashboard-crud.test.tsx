@@ -32,7 +32,7 @@ describe('Multi-Resume Management - Slice 02 Dashboard CRUD and Empty State', ()
 
     const paper = await screen.findByRole('article', { name: '可编辑简历' })
     expect(router.state.location.pathname).toMatch(/^\/editor\/.+/)
-    expect(within(paper).getByText('林沐')).toBeInTheDocument()
+    expect(within(paper).getByText('陈屿')).toBeInTheDocument()
 
     // Persisted in repository as a distinct second record
     const all = await repository.list()
